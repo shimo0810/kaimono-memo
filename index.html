@@ -105,7 +105,7 @@ function draft(){const d=V.d;return head(d.id?'予定をなおす':'予定をつ
 function buyTotal(){return V.b.rows.reduce((a,r)=>a+(r.p===''?0:+r.p),0)}
 function buy(){const b=V.b;return head('おかいもの中','bback')+`<main><div class="card sh"><span>🏬 ${esc(b.store)}</span></div><datalist id="itl">${opts(itemsAt(b.store))}</datalist>${b.rows.map((r,i)=>`<div class="row"><div class="nm">${r.add?`<input class="in" data-k="bn" data-i="${i}" list="itl" value="${esc(r.n)}" placeholder="商品名">`:`<div class="nt">${esc(r.n)}</div>`}<div class="pp" id="bq${i}">前回 ${pp(b.store,r.n)}</div></div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${i}" value="${r.p}" placeholder="¥"><input type="checkbox" class="ck" data-k="bc" data-i="${i}" ${r.c?'checked':''}><button class="x" data-a="brow" data-i="${i}">✕</button></div>`).join('')}<button class="sec" data-a="badd" style="width:100%;margin-top:8px">＋ 行を追加</button></main><div class="bar"><div class="sum">合計<br><b id="tt">${yen(buyTotal())}</b></div><button class="pri" data-a="bdone">購入完了</button></div>`}
 
-function hist(){const hs=[...S.hist].reverse();return head('レシート帳','menu')+'<main>'+(hs.length?hs.map(h=>`<details class="card"><summary><div><b>${h.date}</b><br>${esc(h.store)}</div><div class="tot">${yen(sum(h.items))}${h.items.some(x=>x.price==null)?'<small class="warn">※未入力あり</small>':''}</div></summary><ul>${h.items.map(x=>`<li><span>${x.checked?'✅':'⬜'} ${esc(x.name)}</span><span>${x.price==null?'<i class="warn">未入力</i>':yen(x.price)}</span></li>`).join('')}</ul></details>`).join(''):empty('まだ履歴がありません'))+'</main>'}
+function hist(){const hs=[...S.hist].reverse();return head('レシート帳','menu')+'<main>'+(hs.length?hs.map(h=>`<details class="card"><summary><div><b>${h.date}</b><br>${esc(h.store)}</div><div class="tot">${yen(sum(h.items))}${h.items.some(x=>x.price==null)?'<small class="warn">※未入力あり</small>':''}</div></summary><ul>${h.items.map(x=>`<li><span>${x.checked?'✅':'⬜'} ${esc(x.name)}</span><span>${x.price==null?'<i class="warn">未入力</i>':yen(x.price)}</span></li>`).join('')}</ul><button class="dng" data-a="hdel" data-i="${h.id}" style="width:100%;margin-top:8px">この履歴を削除</button></details>`).join(''):empty('まだ履歴がありません'))+'</main>'}
 
 function stat(){const m=V.mode,map={};S.hist.forEach(h=>{const k=m=='day'?h.date:m=='month'?h.date.slice(0,7):h.date.slice(0,4);map[k]=(map[k]||0)+sum(h.items)});
  const keys=Object.keys(map).sort().reverse().slice(0,m=='day'?14:m=='month'?12:10),max=Math.max(1,...keys.map(k=>map[k]));
@@ -149,7 +149,8 @@ const A={
  bdone(){const items=V.b.rows.filter(r=>r.n.trim()).map(r=>({name:r.n.trim(),price:r.p===''?null:+r.p,checked:r.c}));
   if(!items.length)return toast('商品がありません');
   S.hist.push({id:uid(),date:today(),store:V.b.store,items});S.lists=S.lists.filter(x=>x.id!=V.b.id);save();V.b=null;V.v='hist';R();toast('購入を記録しました')},
- mode(i){V.mode=i;R()}
+ mode(i){V.mode=i;R()},
+ hdel(i){ask('この履歴を削除しますか？統計やランキングからも消えます。',()=>{S.hist=S.hist.filter(x=>x.id!=i);save()})}
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.classList.contains('ov')&&e.target!==t)return;const f=A[t.dataset.a];f&&f(t.dataset.i,t)});
 document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k,i=t.dataset.i;if(!k)return;
