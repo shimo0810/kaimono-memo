@@ -85,6 +85,32 @@ details[open] .rc{animation:unroll .4s ease-out;overflow:hidden}
 .memo{background:var(--ac2);border-radius:12px;padding:8px 12px;font-size:13px;margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 .dd{margin-top:4px;background:var(--card);border:1px solid var(--ln);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px #1f3a2a14}.dd:empty{display:none}
 .di{display:block;width:100%;text-align:left;background:transparent;border-radius:0;border-bottom:1px solid var(--ln);padding:11px 14px}.di:last-child{border-bottom:0}
+.hp h2{font-size:19px;margin:34px 0 8px;display:flex;gap:8px;align-items:center}
+.hp h2 span{background:var(--ac);color:#fff;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:15px;flex:none}
+.hp p{margin:6px 0}
+.hp .m-sub{color:var(--sub);font-size:14px}
+.hp .m-box{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;margin:10px 0}
+.hp ol,.hp ul{padding-left:1.3em;margin:6px 0}
+.hp li{margin:4px 0}
+.hp .m-ph{width:250px;margin:14px auto 8px;background:#f4f7f2;color:#1f2a22;border:6px solid #222;border-radius:28px;overflow:hidden;font-size:12.5px;line-height:1.5;position:relative;padding-bottom:12px}
+.hp .m-hd{display:flex;gap:8px;align-items:center;padding:10px 12px;font-weight:700;font-size:15px}
+.hp .m-hd i{font-style:normal;background:#fff;border-radius:9px;padding:0 8px}
+.hp .m-c{background:#fff;border-radius:12px;margin:6px 10px;padding:8px 10px;border:1px solid #e2e8e2}
+.hp .m-b{display:inline-block;border-radius:9px;padding:3px 10px;background:#e3f5ec;color:#1f9d63;font-weight:700;font-size:12px}
+.hp .m-b.m-p{background:#1f9d63;color:#fff}
+.hp .m-b.m-d{background:none;color:#d9534f}
+.hp .m-row{display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #e2e8e2;border-radius:10px;margin:5px 10px;padding:5px 8px}
+.hp .m-row small{display:block;color:#6b7a6f;font-size:11px}
+.hp .m-row .m-t{flex:1}
+.hp .m-in{border:1.5px solid #1f9d63;border-radius:9px;background:#fff;margin:4px 10px;padding:4px 8px}
+.hp .m-bar{display:flex;gap:6px;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:8px;background:#fff;border-top:1px solid #e2e8e2}
+.hp .m-n{position:absolute;width:20px;height:20px;border-radius:50%;background:#d9534f;color:#fff;font-size:11px;display:grid;place-items:center;font-weight:700;right:6px}
+.hp .m-rc{background:#fffef8;margin:6px 14px 4px;padding:10px 10px 14px;font:12px/1.6 ui-monospace,Menlo,"Hiragino Sans",monospace}
+.hp .m-rc .m-l{border-top:1.5px dashed #b9b6a8;margin:5px 0}
+.hp .m-rc div.m-f{display:flex;justify-content:space-between}
+.hp .m-cap li{font-size:15px}
+.hp .m-cap b.m-k{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#d9534f;color:#fff;font-size:11px;margin-right:6px}
+.hp ul,.hp ol{border-top:0}.hp ul{list-style:disc}.hp ol{list-style:decimal}.hp li{display:list-item;padding:0;border:0;margin:4px 0}
 </style></head><body>
 <div id="root"></div>
 <script>
@@ -144,10 +170,63 @@ function allStores(){const reg=S.stores||[];return [...reg,...storeNames().filte
 function ddShow(v){const e=$('#sdd');if(!e)return;v=(v||'').trim();const l=allStores().filter(x=>x.includes(v)&&x!==v).slice(0,8);e.innerHTML=l.map(x=>`<button class="di" data-a="pickst" data-n="${esc(x)}">${(S.stores||[]).includes(x)?'★ ':''}${esc(x)}</button>`).join('')}
 function storesv(){const reg=S.stores||[],more=storeNames().filter(x=>!reg.includes(x));
  return head('店舗登録','menu')+`<main><div class="lbl">お店を登録（予定や購入の入力時に候補に出ます）</div><div style="display:flex;gap:8px"><input class="in" id="sn" placeholder="店舗名" autocomplete="off"><button class="pri" data-a="stadd" style="flex:none">追加</button></div>${reg.length?`<section class="card">${reg.map((s,i)=>`<div class="rk"><span class="nm">★ ${esc(s)}</span><button class="x" data-a="stdel" data-i="${i}">✕</button></div>`).join('')}</section>`:empty('登録した店舗はまだありません')}${more.length?`<div class="lbl">履歴にある店舗（タップで登録）</div><div class="chips">${more.map(s=>`<button class="chip" data-a="streg" data-n="${esc(s)}">＋${esc(s)}</button>`).join('')}</div>`:''}</main>`}
-const drawer=()=>`<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">かいものメモ</h2>${[['home','🛒 買い物リスト'],['hist','🧾 レシート帳'],['stat','📊 つかったお金'],['rank','🏆 ランキング'],['stores','🏬 店舗登録']].map(x=>`<button data-a="go" data-i="${x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
+const HELP=`<h2><span>1</span>買う予定をつくる</h2>
+<p>起動すると、買い物リストが出ます。</p>
+<div class="m-ph"><div class="m-hd"><i>☰</i>かいものメモ</div>
+<div style="margin:0 10px"><span class="m-b" style="display:block;text-align:center">🧾 予定なしで購入する</span></div>
+<div class="m-c"><b>🏬 スーパーまるや</b> <span class="m-b">3点</span><br><span style="color:#6b7a6f">牛乳・食パン・たまご</span><br><span class="m-b">編集</span> <span class="m-b m-p">購入</span> <span class="m-b m-d">削除</span></div>
+<div style="text-align:right;padding:6px 14px"><span style="display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#1f9d63;color:#fff;font-size:24px">＋</span></div>
+<span class="m-n" style="top:112px">1</span><span class="m-n" style="top:162px">2</span><span class="m-n" style="top:186px;right:70px">3</span></div>
+<ul class="m-cap"><li><b class="m-k">1</b>予定なしで、そのまま購入を記録するときに使います</li><li><b class="m-k">2</b>予定ごとのカードです。編集、購入、削除ができます</li><li><b class="m-k">3</b>右下の「＋」で、新しい予定をつくります</li></ul>
+
+<p style="margin-top:14px">「＋」を押すと、予定をつくる画面になります。</p>
+<div class="m-ph"><div class="m-hd"><i>‹</i>予定をつくる</div>
+<div class="m-in">スーパーまるや</div>
+<div class="m-c" style="margin-top:2px;padding:4px 10px">★ スーパーまるや<br>★ ドラッグストアA</div>
+<div class="m-row"><div class="m-t">牛乳<small>前回 ¥198</small></div>✕</div>
+<div class="m-row"><div class="m-t">食パン<small>前回 ¥148</small></div>✕</div>
+<div class="m-row"><div class="m-t" style="color:#999">商品名<small>前回 -</small></div>✕</div>
+<div style="margin:6px 10px;border:1.5px dashed #1f9d63;border-radius:10px;text-align:center;color:#1f9d63;font-weight:700;padding:4px">＋ 行を追加</div>
+<div class="m-bar"><span class="m-b" style="background:#e2e8e2;color:#333">全クリア</span><span class="m-b m-p">登録する</span></div>
+<span class="m-n" style="top:60px">1</span><span class="m-n" style="top:128px">2</span><span class="m-n" style="top:214px">3</span></div>
+<ul class="m-cap"><li><b class="m-k">1</b>お店の名前を入れます。登録した店舗は、下に候補が出るので、タップして選べます（手入力もできます）</li><li><b class="m-k">2</b>買うものを入れます。同じお店で前に買ったものは、前回の値段が出ます</li><li><b class="m-k">3</b>足りなくなったら、「行を追加」で1行ずつ増えます。最後に「登録する」を押します</li></ul>
+
+<h2><span>2</span>お店で買う</h2>
+<p>リストの「購入」を押すと、購入画面になります。</p>
+<div class="m-ph"><div class="m-hd"><i>‹</i>おかいもの中</div>
+<div class="m-row"><div class="m-t">牛乳<small>前回 ¥198</small></div><span class="m-in" style="margin:0;width:56px;text-align:right">198</span>☑</div>
+<div class="m-row"><div class="m-t">食パン<small>前回 ¥148</small></div><span class="m-in" style="margin:0;width:56px;text-align:right">148</span>☑</div>
+<div class="m-row"><div class="m-t">たまご<small>前回 -</small></div><span class="m-in" style="margin:0;width:56px;text-align:right;border-color:#e2e8e2">¥</span>☐</div>
+<div class="m-bar"><span>合計（円）<br><b style="font-size:16px">346</b></span><span class="m-b m-p">購入完了</span></div>
+<span class="m-n" style="top:68px;right:62px">1</span><span class="m-n" style="top:196px;right:84px">2</span><span class="m-n" style="top:214px">3</span></div>
+<ul class="m-cap"><li><b class="m-k">1</b>買った値段を入れて、チェックを付けます。入れなくても、そのまま完了できます</li><li><b class="m-k">2</b>合計は自動で計算されます。レシートと違うときは、数字をタップして直せます</li><li><b class="m-k">3</b>「購入完了」で、リストから消えて、履歴に残ります</li></ul>
+
+<h2><span>3</span>レシート帳で見る</h2>
+<p>☰から「レシート帳」を開いて、履歴をタップすると、レシートのように広がります。</p>
+<div class="m-ph"><div class="m-hd"><i>☰</i>レシート帳</div>
+<div class="m-rc"><div style="text-align:center;font-weight:700">スーパーまるや</div><div style="text-align:center;color:#777">2026-12-09</div><div class="m-l"></div>
+<div class="m-f"><span>✓ 牛乳</span><span>¥198</span></div><div class="m-f"><span>✓ 食パン</span><span>¥148</span></div><div class="m-f"><span>たまご</span><span>---</span></div><div class="m-l"></div>
+<div class="m-f" style="font-weight:700;font-size:14px"><span>合計</span><span>¥346</span></div><div style="color:#b36b00;text-align:right">※価格未入力あり</div></div></div>
+<p class="m-sub">いちばん下の「この履歴を削除」で、1件ずつ消せます。</p>
+
+<h2><span>4</span>ほかの機能</h2>
+<div class="m-box"><ul>
+<li><b>つかったお金</b>：日別、月別、年別のグラフです。棒をタップすると、その期間の「まとめレシート」が開き、文字としてコピーできます</li>
+<li><b>ランキング</b>：よく行くお店や、よく買う商品が見られます</li>
+<li><b>店舗登録</b>：よく行くお店を登録しておくと、入力が楽になります</li>
+<li><b>予定なしで購入</b>：予定を作らずに、買ったものだけを記録できます</li>
+<li><b>メモ</b>：予定ごとに、一言メモを付けられます</li></ul></div>
+
+<h2><span>!</span>気をつけること</h2>
+<div class="m-box"><ul>
+<li>記録は、あなたのiPhoneの中だけに保存されます。ほかの人には見えません</li>
+<li>Safariの「履歴とWebサイトデータを消去」をすると、記録が消えることがあります</li>
+<li>機種変更をしても、記録は引き継がれません</li></ul></div>`;
+function helpv(){return head('つかいかた','menu')+'<main class="hp">'+HELP+'</main>'}
+const drawer=()=>`<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">かいものメモ</h2>${[['home','🛒 買い物リスト'],['hist','🧾 レシート帳'],['stat','📊 つかったお金'],['rank','🏆 ランキング'],['stores','🏬 店舗登録'],['help','❓ つかいかた']].map(x=>`<button data-a="go" data-i="${x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
 const modal=()=>`<div class="ov"><div class="dl"><p style="margin:0">${V.modal.msg}</p><div class="btns"><button data-a="mno">キャンセル</button><button class="pri" data-a="myes">OK</button></div></div></div>`;
 
-function R(){const f={home,draft,buy,hist,stat,rank,sumv,stores:storesv}[V.v];$('#root').innerHTML=f()+(V.menu?drawer():'')+(V.modal?modal():'');if(lastV!==V.v){window.scrollTo(0,0);lastV=V.v}}
+function R(){const f={home,draft,buy,hist,stat,rank,sumv,stores:storesv,help:helpv}[V.v];$('#root').innerHTML=f()+(V.menu?drawer():'')+(V.modal?modal():'');if(lastV!==V.v){window.scrollTo(0,0);lastV=V.v}}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
 const ask=(msg,fn)=>{V.modal={msg,fn};R()};
 const setPP=(id,s,n)=>{const e=$('#'+id);if(e)e.textContent='前回 '+pp(s,n)};
