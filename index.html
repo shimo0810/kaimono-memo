@@ -92,7 +92,7 @@ let S={lists:[],hist:[]};
 try{const r=localStorage.getItem('kmemo');if(r)S=JSON.parse(r)}catch(e){}
 const save=()=>{try{localStorage.setItem('kmemo',JSON.stringify(S))}catch(e){}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const yen=n=>'¥'+Number(n).toLocaleString('ja-JP');
+const yen=n=>(n<0?'-':'')+'¥'+Math.abs(Number(n)).toLocaleString('ja-JP');
 const sum=a=>a.reduce((s,x)=>s+(x.price||0),0);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let V={v:'home',menu:false,mode:'day',modal:null,d:null,b:null},lastV='';
@@ -100,7 +100,7 @@ let V={v:'home',menu:false,mode:'day',modal:null,d:null,b:null},lastV='';
 function pp(store,name){name=(name||'').trim();store=(store||'').trim();if(!name)return '-';
  for(let i=S.hist.length-1;i>=0;i--){const h=S.hist[i];if(h.store!==store)continue;
   for(const it of h.items)if(it.name===name)return it.price==null?'-':yen(it.price)}return '-'}
-function itemsAt(store){const m={};S.hist.forEach(h=>{if(h.store===(store||'').trim())h.items.forEach(x=>m[x.name]=(m[x.name]||0)+1)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
+function itemsAt(store){const m={};S.hist.forEach(h=>{if(h.store===(store||'').trim())h.items.forEach(x=>{if(!x.adj)m[x.name]=(m[x.name]||0)+1})});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
 const storeNames=()=>[...new Set([...S.hist.map(h=>h.store),...S.lists.map(l=>l.store)])];
 const opts=a=>a.map(x=>`<option value="${esc(x)}">`).join('');
 const chipsHtml=()=>{const have=V.d.rows;const c=itemsAt(V.d.store).filter(n=>!have.includes(n)).slice(0,8);
@@ -114,9 +114,9 @@ function home(){return head('かいものメモ','menu')+'<main><button class="s
 function draft(){const d=V.d;return head(d.id?'予定をなおす':'予定をつくる','dback')+`<main><div class="lbl">どこで買う？</div><input class="in" data-k="store" list="stl" value="${esc(d.store)}" placeholder="購入予定の店舗"><datalist id="stl">${opts(storeNames())}</datalist><datalist id="itl">${opts(itemsAt(d.store))}</datalist><div id="chips">${chipsHtml()}</div><div class="lbl">買うもの（候補から選ぶか手入力）</div><div class="rows">${d.rows.map((n,i)=>`<div class="row"><div class="nm"><input class="in" data-k="dn" data-i="${i}" list="itl" value="${esc(n)}" placeholder="商品名"><div class="pp" id="dp${i}">前回 ${pp(d.store,n)}</div></div><button class="x" data-a="drow" data-i="${i}">✕</button></div>`).join('')}</div><button class="sec" data-a="dadd" style="width:100%;margin-top:8px">＋ 行を追加</button><div class="lbl">メモ（任意）</div><textarea class="in" data-k="dm" rows="3" placeholder="クーポンあり、牛乳は低脂肪を選ぶ" style="resize:none">${esc(d.memo)}</textarea></main><div class="bar"><button data-a="dclr">全クリア</button><button class="pri" data-a="dsave">${d.id?'更新する':'登録する'}</button></div>`}
 
 function buyTotal(){return V.b.rows.reduce((a,r)=>a+(r.p===''?0:+r.p),0)}
-function buy(){const b=V.b;return head('おかいもの中','bback')+`<main>${b.adhoc?`<div class="lbl">どこで買った？</div><input class="in" data-k="bs" list="stl" value="${esc(b.store)}" placeholder="店舗名"><datalist id="stl">${opts(storeNames())}</datalist>`:`<div class="card sh"><span>🏬 ${esc(b.store)}</span></div>`}${b.memo?`<div class="memo">📝 ${esc(b.memo)}</div>`:''}<datalist id="itl">${opts(itemsAt(b.store))}</datalist>${b.rows.map((r,i)=>`<div class="row"><div class="nm">${r.add?`<input class="in" data-k="bn" data-i="${i}" list="itl" value="${esc(r.n)}" placeholder="商品名">`:`<div class="nt">${esc(r.n)}</div>`}<div class="pp" id="bq${i}">前回 ${pp(b.store,r.n)}</div></div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${i}" value="${r.p}" placeholder="¥"><input type="checkbox" class="ck" data-k="bc" data-i="${i}" ${r.c?'checked':''}><button class="x" data-a="brow" data-i="${i}">✕</button></div>`).join('')}<button class="sec" data-a="badd" style="width:100%;margin-top:8px">＋ 行を追加</button></main><div class="bar"><div class="sum">合計<br><b id="tt">${yen(buyTotal())}</b></div><button class="pri" data-a="bdone">購入完了</button></div>`}
+function buy(){const b=V.b;return head('おかいもの中','bback')+`<main>${b.adhoc?`<div class="lbl">どこで買った？</div><input class="in" data-k="bs" list="stl" value="${esc(b.store)}" placeholder="店舗名"><datalist id="stl">${opts(storeNames())}</datalist>`:`<div class="card sh"><span>🏬 ${esc(b.store)}</span></div>`}${b.memo?`<div class="memo">📝 ${esc(b.memo)}</div>`:''}<datalist id="itl">${opts(itemsAt(b.store))}</datalist>${b.rows.map((r,i)=>`<div class="row"><div class="nm">${r.add?`<input class="in" data-k="bn" data-i="${i}" list="itl" value="${esc(r.n)}" placeholder="商品名">`:`<div class="nt">${esc(r.n)}</div>`}<div class="pp" id="bq${i}">前回 ${pp(b.store,r.n)}</div></div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${i}" value="${r.p}" placeholder="¥"><input type="checkbox" class="ck" data-k="bc" data-i="${i}" ${r.c?'checked':''}><button class="x" data-a="brow" data-i="${i}">✕</button></div>`).join('')}<button class="sec" data-a="badd" style="width:100%;margin-top:8px">＋ 行を追加</button></main><div class="bar"><div class="sum">合計（円） <span data-a="tauto" style="color:var(--ac);font-size:12px">自動に戻す</span><br><input id="tt" class="in" inputmode="numeric" data-k="bt" value="${V.b.tot==null?buyTotal():V.b.tot}" style="font-size:20px;font-weight:500;width:120px;padding:4px 8px"></div><button class="pri" data-a="bdone">購入完了</button></div>`}
 
-function hist(){const hs=[...S.hist].reverse();return head('レシート帳','menu')+'<main>'+(hs.length?hs.map(h=>`<details class="card"><summary><div><b>${h.date}</b><br>${esc(h.store)}</div><div class="tot">${yen(sum(h.items))}${h.items.some(x=>x.price==null)?'<small class="warn">※未入力あり</small>':''}</div></summary><div class="rc"><div class="rt">🛒 ${esc(h.store)}</div><div class="rd">${h.date}</div><div class="rl"></div>${h.items.map(x=>`<div class="ri"><span class="rn">${x.checked?'✓ ':''}${esc(x.name)}</span><span class="rp">${x.price==null?'---':yen(x.price)}</span></div>`).join('')}<div class="rl"></div><div class="ri rs"><span>合計</span><span>${yen(sum(h.items))}</span></div><div class="ri"><span>点数</span><span>${h.items.length}点</span></div>${h.items.some(x=>x.price==null)?'<div class="rm">※価格未入力あり</div>':''}${h.memo?`<div class="rl"></div><div class="rd" style="text-align:left;white-space:pre-wrap;overflow-wrap:anywhere">メモ：${esc(h.memo)}</div>`:''}<div class="rl"></div><div class="rx">ご利用ありがとうございました</div><div class="bc"></div></div><button class="dng" data-a="hdel" data-i="${h.id}" style="width:100%;margin-top:8px">この履歴を削除</button></details>`).join(''):empty('まだ履歴がありません'))+'</main>'}
+function hist(){const hs=[...S.hist].reverse();return head('レシート帳','menu')+'<main>'+(hs.length?hs.map(h=>`<details class="card"><summary><div><b>${h.date}</b><br>${esc(h.store)}</div><div class="tot">${yen(sum(h.items))}${h.items.some(x=>x.price==null)?'<small class="warn">※未入力あり</small>':''}</div></summary><div class="rc"><div class="rt">🛒 ${esc(h.store)}</div><div class="rd">${h.date}</div><div class="rl"></div>${h.items.map(x=>`<div class="ri"><span class="rn">${x.checked?'✓ ':''}${esc(x.name)}</span><span class="rp">${x.price==null?'---':yen(x.price)}</span></div>`).join('')}<div class="rl"></div><div class="ri rs"><span>合計</span><span>${yen(sum(h.items))}</span></div><div class="ri"><span>点数</span><span>${h.items.filter(x=>!x.adj).length}点</span></div>${h.items.some(x=>x.price==null)?'<div class="rm">※価格未入力あり</div>':''}${h.memo?`<div class="rl"></div><div class="rd" style="text-align:left;white-space:pre-wrap;overflow-wrap:anywhere">メモ：${esc(h.memo)}</div>`:''}<div class="rl"></div><div class="rx">ご利用ありがとうございました</div><div class="bc"></div></div><button class="dng" data-a="hdel" data-i="${h.id}" style="width:100%;margin-top:8px">この履歴を削除</button></details>`).join(''):empty('まだ履歴がありません'))+'</main>'}
 
 function stat(){const m=V.mode,map={};S.hist.forEach(h=>{const k=m=='day'?h.date:m=='month'?h.date.slice(0,7):h.date.slice(0,4);map[k]=(map[k]||0)+sum(h.items)});
  const keys=Object.keys(map).sort().reverse().slice(0,m=='day'?14:m=='month'?12:10),max=Math.max(1,...keys.map(k=>map[k]));
@@ -124,7 +124,7 @@ function stat(){const m=V.mode,map={};S.hist.forEach(h=>{const k=m=='day'?h.date
  const lab=k=>m=='day'?k.slice(5).replace('-','/'):m=='month'?k.replace('-','年')+'月':k+'年';
  return head('つかったお金','menu')+`<main><div class="kp"><div>今月<b>${yen(thisM)}</b></div><div>累計<b>${yen(all)}</b></div><div>1回平均<b>${S.hist.length?yen(Math.round(all/S.hist.length)):'-'}</b></div></div><div class="tabs">${[['day','日別'],['month','月別'],['year','年別']].map(t=>`<button class="${m==t[0]?'on':''}" data-a="mode" data-i="${t[0]}">${t[1]}</button>`).join('')}</div><div class="pp">棒をタップすると、その期間のまとめレシートが見られます</div>${keys.length?`<section class="card">${keys.map(k=>`<div class="br" data-a="rec" data-i="${k}" style="cursor:pointer"><div><span>${lab(k)}</span><b>${yen(map[k])} ›</b></div><div class="bg"><i style="width:${Math.max(2,map[k]/max*100)}%"></i></div></div>`).join('')}</section>`:empty('データがありません')}</main>`}
 
-function rank(){const sc={},ss={},ic={},im={};S.hist.forEach(h=>{sc[h.store]=(sc[h.store]||0)+1;ss[h.store]=(ss[h.store]||0)+sum(h.items);h.items.forEach(x=>{ic[x.name]=(ic[x.name]||0)+1;if(x.price!=null)im[x.name]=Math.max(im[x.name]||0,x.price)})});
+function rank(){const sc={},ss={},ic={},im={};S.hist.forEach(h=>{sc[h.store]=(sc[h.store]||0)+1;ss[h.store]=(ss[h.store]||0)+sum(h.items);h.items.forEach(x=>{if(x.adj)return;ic[x.name]=(ic[x.name]||0)+1;if(x.price!=null)im[x.name]=Math.max(im[x.name]||0,x.price)})});
  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,5),n=S.hist.length;
  const ttl=n<3?'🐣 かけだし買い物客':n<15?'🛒 買い物なかま':n<40?'⭐ 買い物マスター':'👑 買い物の達人';
  const bd=(t,e,a,f)=>`<section class="card"><h2>${e} ${t}</h2>${a.length?a.map((x,i)=>`<div class="rk"><span class="md">${['🥇','🥈','🥉'][i]||i+1}</span><span class="nm">${esc(x[0])}</span><b>${f(x[1])}</b></div>`).join(''):'<div class="pp">データなし</div>'}</section>`;
@@ -165,10 +165,11 @@ const A={
  badd(){V.b.rows.push({n:'',p:'',c:false,add:true});R()},
  brow(i){V.b.rows.splice(i,1);R()},
  bdone(){if(V.b.adhoc&&!V.b.store.trim())return toast('店舗を入力してください');const items=V.b.rows.filter(r=>r.n.trim()).map(r=>({name:r.n.trim(),price:r.p===''?null:+r.p,checked:r.c}));
-  if(!items.length)return toast('商品がありません');
+  if(!items.length)return toast('商品がありません');if(V.b.tot!=null){const d=V.b.tot-sum(items);if(d)items.push({name:'金額調整',price:d,checked:false,adj:true})}
   S.hist.push({id:uid(),date:today(),store:V.b.store.trim(),memo:V.b.memo||'',items});S.lists=S.lists.filter(x=>x.id!=V.b.id);save();V.b=null;V.v='hist';R();toast('購入を記録しました')},
  mode(i){V.mode=i;R()},
  qbuy(){V.b={id:null,adhoc:true,store:'',memo:'',rows:[0,1,2].map(()=>({n:'',p:'',c:false,add:true}))};V.v='buy';R()},
+ tauto(){V.b.tot=null;$('#tt').value=buyTotal()},
  rec(i){V.s={m:V.mode,k:i};V.v='sumv';R()},
  sback(){V.v='stat';R()},
  scopy(){try{navigator.clipboard.writeText(sumText()).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした'))}catch(e){toast('コピーできませんでした')}},
@@ -181,7 +182,8 @@ document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k,i=t.dataset
  else if(k=='dm'){V.d.memo=t.value}
  else if(k=='bn'){V.b.rows[i].n=t.value;setPP('bq'+i,V.b.store,t.value)}
  else if(k=='bs'){V.b.store=t.value;$('#itl').innerHTML=opts(itemsAt(t.value));V.b.rows.forEach((r,j)=>setPP('bq'+j,t.value,r.n))}
- else if(k=='bv'){t.value=t.value.replace(/\D/g,'').slice(0,9);V.b.rows[i].p=t.value;$('#tt').textContent=yen(buyTotal())}
+ else if(k=='bv'){t.value=t.value.replace(/\D/g,'').slice(0,9);V.b.rows[i].p=t.value;if(V.b.tot==null)$('#tt').value=buyTotal()}
+ else if(k=='bt'){t.value=t.value.replace(/\D/g,'').slice(0,9);V.b.tot=t.value===''?null:+t.value}
  else if(k=='bc')V.b.rows[i].c=t.checked});
 R();
 </script></body></html>
