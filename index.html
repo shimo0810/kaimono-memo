@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>かいものメモ</title>
+<meta name="claude:search" content="iPhone向けの買い物メモアプリ。買う予定の商品を店舗ごとに登録し、購入時に価格とチェックを入力して履歴を残します。前回の購入価格の表示、支出グラフ、店舗や商品のランキングがあります。家計簿や買い物リストアプリに近い個人用ツールです。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="かいものメモ">
+<style>
+:root{--bg:#f4f7f2;--card:#fff;--tx:#1f2a22;--sub:#6b7a6f;--ac:#2e9e6a;--ac2:#e3f5ec;--ln:#e2e8e2;--dg:#d9534f;--wn:#d9822b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121815;--card:#1c2520;--tx:#e8efe9;--sub:#93a398;--ac:#4cc58b;--ac2:#1f3a2c;--ln:#2a362f}}
+:root[data-theme="dark"]{--bg:#121815;--card:#1c2520;--tx:#e8efe9;--sub:#93a398;--ac:#4cc58b;--ac2:#1f3a2c;--ln:#2a362f}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg)}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 8px}
+main{padding:4px 14px 120px;max-width:560px;margin:0 auto}
+button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--ln);color:var(--tx)}
+.ic{width:42px;height:42px;font-size:22px;padding:0;background:var(--card)}
+.pri{background:var(--ac);color:#fff;font-weight:600}.sec{background:var(--ac2);color:var(--ac);font-weight:600}.dng{background:transparent;color:var(--dg)}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 1px 3px #0001;display:block}
+.sh{display:flex;justify-content:space-between;font-weight:700;font-size:17px}.cnt{font-size:13px;color:var(--ac);background:var(--ac2);border-radius:99px;padding:0 10px}
+.pv{color:var(--sub);font-size:14px;margin:6px 0 10px;overflow-wrap:anywhere}
+.btns{display:flex;gap:8px}.btns button{flex:1;padding:9px 4px}
+.fab{position:fixed;right:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;font-size:30px;padding:0;background:var(--ac);color:#fff;box-shadow:0 4px 12px #0004;z-index:6}
+.empty{text-align:center;color:var(--sub);padding:60px 0;font-size:15px;line-height:2}
+.in{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--ln);border-radius:12px;background:var(--card);color:var(--tx);min-width:0}
+.row{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.nm{flex:1;min-width:0}
+.nt{padding:10px 2px;font-weight:600;overflow-wrap:anywhere}
+.pp{font-size:12px;color:var(--sub);padding:2px 4px}
+.pr{width:90px;flex:none;text-align:right}.ck{width:26px;height:26px;margin-top:10px;flex:none;accent-color:var(--ac)}
+.x{width:34px;height:42px;padding:0;background:transparent;color:var(--sub);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{padding:5px 12px;border-radius:99px;background:var(--ac2);color:var(--ac);font-size:14px}
+.lbl{font-size:13px;color:var(--sub);margin-top:12px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--ln);z-index:6}
+.bar .pri{flex:1}.sum{font-size:14px;color:var(--sub)}.sum b{font-size:22px;color:var(--tx)}
+summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}summary::-webkit-details-marker{display:none}
+summary::after{content:"▾";color:var(--sub)}details[open] summary::after{content:"▴"}
+.tot{font-weight:700;text-align:right}.warn{color:var(--wn);display:block;font-size:12px;font-style:normal}
+ul{list-style:none;padding:0;margin:10px 0 0;border-top:1px solid var(--ln)}li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--ln)}
+.tabs{display:flex;background:var(--ln);border-radius:12px;padding:3px;margin:6px 0}.tabs button{flex:1;background:transparent;padding:8px}.tabs .on{background:var(--card);color:var(--ac);font-weight:700}
+.kp{display:flex;gap:8px}.kp div{flex:1;background:var(--card);border-radius:14px;padding:10px;font-size:12px;color:var(--sub)}.kp b{display:block;font-size:17px;color:var(--tx)}
+.br{margin:10px 0}.br div:first-child{display:flex;justify-content:space-between;font-size:13px}.bg{height:12px;background:var(--ac2);border-radius:99px;overflow:hidden;margin-top:3px}.bg i{display:block;height:100%;background:var(--ac);border-radius:99px}
+.rk{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--ln)}.md{width:30px;text-align:center;font-size:20px}.rk .nm{overflow-wrap:anywhere}
+.hero{background:linear-gradient(135deg,var(--ac),#6fd3a5);color:#fff;text-align:center}.hero b{font-size:22px}
+.ov{position:fixed;inset:0;background:#0006;z-index:20;display:flex}
+.drw{width:78%;max-width:300px;background:var(--card);padding:calc(20px + env(safe-area-inset-top,0px)) 16px;height:100%}
+.drw button{display:block;width:100%;text-align:left;background:transparent;font-size:17px;padding:14px 10px}
+.dl{margin:auto;width:84%;max-width:340px;background:var(--card);border-radius:18px;padding:20px}.dl .btns{margin-top:14px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222e;color:#fff;padding:10px 16px;border-radius:99px;z-index:30;font-size:14px}
+:root{--bg:#eef4ef;--ac:#1f9d63;--ac2:#dff3e8;--ln:#e0e8e2;--sub:#6c7f73}
+body{background:radial-gradient(120% 55% at 50% -8%,var(--ac2),transparent 65%),var(--bg);background-attachment:fixed}
+body::before{background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(12px)}
+header{background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(12px)}
+h1{font-size:22px;font-weight:800;letter-spacing:.02em}
+button{transition:transform .12s,opacity .12s}button:active{transform:scale(.96)}
+.ic{border-radius:14px;box-shadow:0 2px 8px #0000001a}
+.card{border-radius:20px;border:1px solid var(--ln);box-shadow:0 6px 18px #1f3a2a14}
+.cnt{font-weight:600}
+.pri{background:linear-gradient(135deg,#1f9d63,#4cc58b);box-shadow:0 4px 12px #1f9d6340}
+.fab{background:linear-gradient(135deg,#1f9d63,#59d49b);box-shadow:0 8px 20px #1f9d6366}
+.in{border-radius:14px;transition:border-color .15s,box-shadow .15s}
+.in:focus{outline:0;border-color:var(--ac);box-shadow:0 0 0 4px var(--ac2)}
+.bar{background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);border-radius:22px 22px 0 0;box-shadow:0 -6px 20px #0000000f;border-top:0}
+.rows{counter-reset:n}
+.row{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:7px 6px 5px 10px;align-items:center;gap:6px}
+.rows .row::before{counter-increment:n;content:counter(n);width:22px;height:22px;border-radius:50%;background:var(--ac2);color:var(--ac);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.row .nm .in{border:0;background:transparent;padding:8px 4px;box-shadow:none}
+.row .nm .in:focus{background:var(--ac2)}
+.row .pr{border:1.5px solid var(--ln);background:var(--bg);padding:8px 10px}
+.row .pr:focus{border-color:var(--ac);box-shadow:none}
+.ck{margin:0}.x{height:34px}
+.sec[data-a="dadd"],.sec[data-a="badd"]{background:transparent;border:1.5px dashed var(--ac)}
+.bg i{background:linear-gradient(90deg,#59d49b,#1f9d63)}
+.chip{border:1px solid var(--ln);font-weight:600}
+</style></head><body>
+<div id="root"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={lists:[],hist:[]};
+try{const r=localStorage.getItem('kmemo');if(r)S=JSON.parse(r)}catch(e){}
+const save=()=>{try{localStorage.setItem('kmemo',JSON.stringify(S))}catch(e){}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const yen=n=>'¥'+Number(n).toLocaleString('ja-JP');
+const sum=a=>a.reduce((s,x)=>s+(x.price||0),0);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let V={v:'home',menu:false,mode:'day',modal:null,d:null,b:null},lastV='';
+
+function pp(store,name){name=(name||'').trim();store=(store||'').trim();if(!name)return '-';
+ for(let i=S.hist.length-1;i>=0;i--){const h=S.hist[i];if(h.store!==store)continue;
+  for(const it of h.items)if(it.name===name)return it.price==null?'-':yen(it.price)}return '-'}
+function itemsAt(store){const m={};S.hist.forEach(h=>{if(h.store===(store||'').trim())h.items.forEach(x=>m[x.name]=(m[x.name]||0)+1)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
+const storeNames=()=>[...new Set([...S.hist.map(h=>h.store),...S.lists.map(l=>l.store)])];
+const opts=a=>a.map(x=>`<option value="${esc(x)}">`).join('');
+const chipsHtml=()=>{const have=V.d.rows;const c=itemsAt(V.d.store).filter(n=>!have.includes(n)).slice(0,8);
+ return c.length?`<div class="lbl">この店でよく買うもの（タップで追加）</div><div class="chips">${c.map(n=>`<button class="chip" data-a="chip" data-n="${esc(n)}">＋${esc(n)}</button>`).join('')}</div>`:''};
+
+const head=(t,l)=>`<header><button class="ic" data-a="${l=='menu'?'menu':l}">${l=='menu'?'☰':'‹'}</button><h1>${t}</h1></header>`;
+const empty=m=>`<div class="empty">🛍️<br>${m}</div>`;
+
+function home(){return head('かいものメモ','menu')+'<main>'+(S.lists.length?S.lists.map(l=>`<section class="card"><div class="sh"><span>🏬 ${esc(l.store)}</span><span class="cnt">${l.items.length}点</span></div><div class="pv">${l.items.map(esc).join('・')}</div><div class="btns"><button class="sec" data-a="edit" data-i="${l.id}">編集</button><button class="pri" data-a="buy" data-i="${l.id}">購入</button><button class="dng" data-a="del" data-i="${l.id}">削除</button></div></section>`).join(''):empty('買う予定はまだありません<br>右下の＋から追加しましょう'))+'</main><button class="fab" data-a="new">＋</button>'}
+
+function draft(){const d=V.d;return head(d.id?'予定をなおす':'予定をつくる','dback')+`<main><div class="lbl">どこで買う？</div><input class="in" data-k="store" list="stl" value="${esc(d.store)}" placeholder="購入予定の店舗"><datalist id="stl">${opts(storeNames())}</datalist><datalist id="itl">${opts(itemsAt(d.store))}</datalist><div id="chips">${chipsHtml()}</div><div class="lbl">買うもの（候補から選ぶか手入力）</div><div class="rows">${d.rows.map((n,i)=>`<div class="row"><div class="nm"><input class="in" data-k="dn" data-i="${i}" list="itl" value="${esc(n)}" placeholder="商品名"><div class="pp" id="dp${i}">前回 ${pp(d.store,n)}</div></div><button class="x" data-a="drow" data-i="${i}">✕</button></div>`).join('')}</div><button class="sec" data-a="dadd" style="width:100%;margin-top:8px">＋ 行を追加</button></main><div class="bar"><button data-a="dclr">全クリア</button><button class="pri" data-a="dsave">${d.id?'更新する':'登録する'}</button></div>`}
+
+function buyTotal(){return V.b.rows.reduce((a,r)=>a+(r.p===''?0:+r.p),0)}
+function buy(){const b=V.b;return head('おかいもの中','bback')+`<main><div class="card sh"><span>🏬 ${esc(b.store)}</span></div><datalist id="itl">${opts(itemsAt(b.store))}</datalist>${b.rows.map((r,i)=>`<div class="row"><div class="nm">${r.add?`<input class="in" data-k="bn" data-i="${i}" list="itl" value="${esc(r.n)}" placeholder="商品名">`:`<div class="nt">${esc(r.n)}</div>`}<div class="pp" id="bq${i}">前回 ${pp(b.store,r.n)}</div></div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${i}" value="${r.p}" placeholder="¥"><input type="checkbox" class="ck" data-k="bc" data-i="${i}" ${r.c?'checked':''}><button class="x" data-a="brow" data-i="${i}">✕</button></div>`).join('')}<button class="sec" data-a="badd" style="width:100%;margin-top:8px">＋ 行を追加</button></main><div class="bar"><div class="sum">合計<br><b id="tt">${yen(buyTotal())}</b></div><button class="pri" data-a="bdone">購入完了</button></div>`}
+
+function hist(){const hs=[...S.hist].reverse();return head('レシート帳','menu')+'<main>'+(hs.length?hs.map(h=>`<details class="card"><summary><div><b>${h.date}</b><br>${esc(h.store)}</div><div class="tot">${yen(sum(h.items))}${h.items.some(x=>x.price==null)?'<small class="warn">※未入力あり</small>':''}</div></summary><ul>${h.items.map(x=>`<li><span>${x.checked?'✅':'⬜'} ${esc(x.name)}</span><span>${x.price==null?'<i class="warn">未入力</i>':yen(x.price)}</span></li>`).join('')}</ul></details>`).join(''):empty('まだ履歴がありません'))+'</main>'}
+
+function stat(){const m=V.mode,map={};S.hist.forEach(h=>{const k=m=='day'?h.date:m=='month'?h.date.slice(0,7):h.date.slice(0,4);map[k]=(map[k]||0)+sum(h.items)});
+ const keys=Object.keys(map).sort().reverse().slice(0,m=='day'?14:m=='month'?12:10),max=Math.max(1,...keys.map(k=>map[k]));
+ const all=S.hist.reduce((a,h)=>a+sum(h.items),0),mo=today().slice(0,7),thisM=S.hist.filter(h=>h.date.startsWith(mo)).reduce((a,h)=>a+sum(h.items),0);
+ const lab=k=>m=='day'?k.slice(5).replace('-','/'):m=='month'?k.replace('-','年')+'月':k+'年';
+ return head('つかったお金','menu')+`<main><div class="kp"><div>今月<b>${yen(thisM)}</b></div><div>累計<b>${yen(all)}</b></div><div>1回平均<b>${S.hist.length?yen(Math.round(all/S.hist.length)):'-'}</b></div></div><div class="tabs">${[['day','日別'],['month','月別'],['year','年別']].map(t=>`<button class="${m==t[0]?'on':''}" data-a="mode" data-i="${t[0]}">${t[1]}</button>`).join('')}</div>${keys.length?`<section class="card">${keys.map(k=>`<div class="br"><div><span>${lab(k)}</span><b>${yen(map[k])}</b></div><div class="bg"><i style="width:${Math.max(2,map[k]/max*100)}%"></i></div></div>`).join('')}</section>`:empty('データがありません')}</main>`}
+
+function rank(){const sc={},ss={},ic={},im={};S.hist.forEach(h=>{sc[h.store]=(sc[h.store]||0)+1;ss[h.store]=(ss[h.store]||0)+sum(h.items);h.items.forEach(x=>{ic[x.name]=(ic[x.name]||0)+1;if(x.price!=null)im[x.name]=Math.max(im[x.name]||0,x.price)})});
+ const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,5),n=S.hist.length;
+ const ttl=n<3?'🐣 かけだし買い物客':n<15?'🛒 買い物なかま':n<40?'⭐ 買い物マスター':'👑 買い物の達人';
+ const bd=(t,e,a,f)=>`<section class="card"><h2>${e} ${t}</h2>${a.length?a.map((x,i)=>`<div class="rk"><span class="md">${['🥇','🥈','🥉'][i]||i+1}</span><span class="nm">${esc(x[0])}</span><b>${f(x[1])}</b></div>`).join(''):'<div class="pp">データなし</div>'}</section>`;
+ return head('ランキング','menu')+`<main><section class="card hero"><div>あなたの称号（買い物${n}回）</div><b>${ttl}</b></section>${bd('よく行く店','🏬',top(sc),v=>v+'回')}${bd('使った金額が多い店','💰',top(ss),yen)}${bd('よく買う商品','🛍️',top(ic),v=>v+'回')}${bd('一番高かった商品','💎',top(im),yen)}</main>`}
+
+const drawer=()=>`<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">かいものメモ</h2>${[['home','🛒 買い物リスト'],['hist','🧾 レシート帳'],['stat','📊 つかったお金'],['rank','🏆 ランキング']].map(x=>`<button data-a="go" data-i="${x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
+const modal=()=>`<div class="ov"><div class="dl"><p style="margin:0">${V.modal.msg}</p><div class="btns"><button data-a="mno">キャンセル</button><button class="pri" data-a="myes">OK</button></div></div></div>`;
+
+function R(){const f={home,draft,buy,hist,stat,rank}[V.v];$('#root').innerHTML=f()+(V.menu?drawer():'')+(V.modal?modal():'');if(lastV!==V.v){window.scrollTo(0,0);lastV=V.v}}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+const ask=(msg,fn)=>{V.modal={msg,fn};R()};
+const setPP=(id,s,n)=>{const e=$('#'+id);if(e)e.textContent='前回 '+pp(s,n)};
+
+const A={
+ menu(){V.menu=true;R()},close(){V.menu=false;R()},go(i){V.v=i;V.menu=false;R()},
+ mno(){V.modal=null;R()},myes(){const f=V.modal.fn;V.modal=null;f();R()},
+ new(){V.d={id:null,store:'',rows:['','','','','']};V.v='draft';R()},
+ edit(i){const l=S.lists.find(x=>x.id==i);V.d={id:l.id,store:l.store,rows:[...l.items,...Array(Math.max(0,5-l.items.length)).fill('')]};V.v='draft';R()},
+ del(i){ask('このリストを削除しますか？',()=>{S.lists=S.lists.filter(x=>x.id!=i);save()})},
+ dback(){ask('入力内容をすべてクリアして戻ります。よろしいですか？',()=>{V.d=null;V.v='home'})},
+ dadd(){V.d.rows.push('');R()},
+ drow(i){V.d.rows.splice(i,1);if(!V.d.rows.length)V.d.rows=[''];R()},
+ dclr(){ask('全体をクリアしますか？',()=>{V.d.store='';V.d.rows=['','','','','']})},
+ chip(i,t){const n=t.dataset.n,r=V.d.rows;if(r.length&&!r[r.length-1].trim())r[r.length-1]=n;else r.push(n);R()},
+ dsave(){const store=V.d.store.trim(),items=V.d.rows.map(s=>s.trim()).filter(Boolean);
+  if(!store)return toast('店舗を入力してください');if(!items.length)return toast('商品を入力してください');
+  if(V.d.id){const l=S.lists.find(x=>x.id==V.d.id);l.store=store;l.items=items}else S.lists.push({id:uid(),store,items});
+  save();V.d=null;V.v='home';R()},
+ buy(i){const l=S.lists.find(x=>x.id==i);V.b={id:l.id,store:l.store,rows:l.items.map(n=>({n,p:'',c:false,add:false}))};V.v='buy';R()},
+ bback(){ask('チェック状態は引き継がず戻ります。よろしいですか？',()=>{V.b=null;V.v='home'})},
+ badd(){V.b.rows.push({n:'',p:'',c:false,add:true});R()},
+ brow(i){V.b.rows.splice(i,1);R()},
+ bdone(){const items=V.b.rows.filter(r=>r.n.trim()).map(r=>({name:r.n.trim(),price:r.p===''?null:+r.p,checked:r.c}));
+  if(!items.length)return toast('商品がありません');
+  S.hist.push({id:uid(),date:today(),store:V.b.store,items});S.lists=S.lists.filter(x=>x.id!=V.b.id);save();V.b=null;V.v='hist';R();toast('購入を記録しました')},
+ mode(i){V.mode=i;R()}
+};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.classList.contains('ov')&&e.target!==t)return;const f=A[t.dataset.a];f&&f(t.dataset.i,t)});
+document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k,i=t.dataset.i;if(!k)return;
+ if(k=='store'){V.d.store=t.value;$('#itl').innerHTML=opts(itemsAt(t.value));$('#chips').innerHTML=chipsHtml();V.d.rows.forEach((n,j)=>setPP('dp'+j,t.value,n))}
+ else if(k=='dn'){V.d.rows[i]=t.value;setPP('dp'+i,V.d.store,t.value)}
+ else if(k=='bn'){V.b.rows[i].n=t.value;setPP('bq'+i,V.b.store,t.value)}
+ else if(k=='bv'){t.value=t.value.replace(/\D/g,'').slice(0,9);V.b.rows[i].p=t.value;$('#tt').textContent=yen(buyTotal())}
+ else if(k=='bc')V.b.rows[i].c=t.checked});
+R();
+</script></body></html>
