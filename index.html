@@ -523,12 +523,13 @@ function parseReceipt(raw){
  let store='';for(const l of lines.slice(0,6)){if(SK.test(l)||/\d{2,4}-\d{2,4}-?\d{0,4}|^\d+$/.test(l))continue;const lt=(l.match(/[\u3040-\u30ff\u4e00-\u9fffA-Za-z]/g)||[]).length;if(lt>=2&&lt/l.length>=0.5&&l.length<=26){store=l;break}}
  const items=[];let total=null,sub=null;
  for(const l of lines){
+  if(/〒|\d{3}-\d{4}|\d{1,2}:\d{2}|\d{4}\s*年|\d+\s*月\s*\d+\s*日/.test(l))continue;
   const tm=l.match(/(合計|小計)\s*[¥\\Y羊]?\s*(\d{1,3}(?:,\d{3})+|\d+)/);
   if(tm){const v=+tm[2].replace(/,/g,'');if(tm[1]=='合計'&&total==null&&v>0)total=v;else if(tm[1]=='小計'&&sub==null&&v>0)sub=v;continue}
   const q=l.match(/^(\d+)\s*[コ個点]\s*[x×@]\s*[¥\\]?\s*(\d{1,3}(?:,\d{3})+|\d+)/);
   if(q&&items.length){const it=items[items.length-1];it.q=Math.min(999,Math.max(1,+q[1]));it.p=+q[2].replace(/,/g,'');continue}
   if(SK.test(l))continue;
-  const m=l.match(/^(.+?)\s*[¥\\Y羊]?\s*(\d{1,3}(?:,\d{3})+|\d{1,6})\s*(?:円)?\s*[*※軽ⅠⅡ#]*$/);if(!m)continue;
+  const m=l.match(/^(.+?)\s*[¥\\Y羊]?\s*(\d{1,3}(?:,\d{3})+|\d{1,6})\s*(?:円)?\s*[*※軽ⅠⅡ#]*$/);if(!m||/[-:\/.]$/.test(m[1].trim()))continue;
   const name=m[1].replace(/^\d{8,}\s*/,'').replace(/^[*※軽.\-・#]+\s*/,'').replace(/^\d{1,2}\s+(?=\D)/,'').replace(/\s*[¥\\Y羊]$/,'').trim(),price=+m[2].replace(/,/g,'');
   if(!name||price<1||price>99999||!/[\u3040-\u30ff\u4e00-\u9fffA-Za-z]/.test(name))continue;
   items.push({n:name.slice(0,40),q:1,p:price})}
@@ -536,7 +537,7 @@ function parseReceipt(raw){
  const tax=/外税|税抜/.test(raw)&&!/内税|税込/.test(raw)?'ex':'in';
  return {date,store,items,total,sub,pay,tax}}
 function ocrReview(text){const p=parseReceipt(text),rows=p.items.map(x=>({n:x.n,q:String(x.q),u:'個',p:String(x.p),c:true,add:true}));if(!rows.length)rows.push({n:'',q:'1',u:'個',p:'',c:false,add:true});
- V.b={id:null,adhoc:true,ocr:true,store:p.store,date:p.date,memo:'',tax:p.tax,pay:p.pay,tot:(p.total!=null&&p.items.length)?p.total:null,rows,raw:text,found:p.items.length};V.scan=null;V.v='buy';R()}
+ V.b={id:null,adhoc:true,ocr:true,store:p.store,date:p.date,memo:'',tax:p.tax,pay:p.pay,tot:p.items.length?(p.tax=='ex'?p.sub:p.total):null,rows,raw:text,found:p.items.length};V.scan=null;V.v='buy';R()}
 async function ocrStart(file){const job=++ocrJob;V.v='scan';V.scan={err:null};R();let w=null;
  try{const cv=await prepReceiptImg(file);if(job!==ocrJob)return;await loadTess();if(job!==ocrJob)return;
   const setm=(t,p)=>{if(job!==ocrJob)return;const m=$('#scm'),b=$('#scb');if(m)m.textContent=t;if(b&&p!=null)b.style.width=Math.max(3,Math.round(p*100))+'%'};
@@ -546,7 +547,7 @@ async function ocrStart(file){const job=++ocrJob;V.v='scan';V.scan={err:null};R(
   const r=await w.recognize(cv);await w.terminate();V.scanW=null;if(job!==ocrJob)return;ocrReview((r&&r.data&&r.data.text)||'')
  }catch(e){if(w){try{await w.terminate()}catch(x){}}V.scanW=null;if(job!==ocrJob)return;V.scan={err:(e&&e.message=='load')?'読み取り用のプログラムを読み込めませんでした。ネットにつながっているか、確認してください。':(e&&e.message=='img')?'画像を開けませんでした。別の写真で、試してください。':'読み取りに失敗しました。ネットにつながっているか確認して、もう一度試してください。'};R()}}
 function scanv(){const e=V.scan&&V.scan.err;return head('レシートの読み取り','scancancel')+`<main>${e?`<div class="card"><div class="aiw" style="background:color-mix(in srgb,var(--dg) 14%,transparent)">⚠️ ${esc(e)}</div><div class="btns" style="margin-top:8px"><button class="pri" data-a="scamera">📷 もう一度撮影</button><button class="sec" data-a="slib">写真から選ぶ</button></div></div>`:`<div class="card" style="text-align:center"><div style="font-size:40px">🧾</div><div id="scm" style="font-weight:700;margin:6px 0">画像を整えています…</div><div class="bg"><i id="scb" style="width:3%"></i></div><div class="pp" style="margin-top:8px">そのまま、お待ちください。初回は、時間がかかることがあります。</div><button class="dng" data-a="scancancel" style="margin-top:8px">やめる</button></div>`}</main>`}
-const ocrBanner=b=>`<div class="aiw" style="background:color-mix(in srgb,var(--wn) 18%,transparent)">📷 読み取った内容です。<b>正しく読み取れていないことがあります。</b>お店、日付、商品名、数量、金額、合計を、レシートと見比べて、直してから保存してください。${b.tot!=null?'<br>レシートの合計（'+yen(b.tot)+'）を、合計欄に入れました。商品の合計とずれるときは、「金額調整」として記録されます。':''}${b.found==0?'<br>商品を読み取れませんでした。「＋ 行を追加」で、入力してください。':''}</div>`;
+const ocrBanner=b=>`<div class="aiw" style="background:color-mix(in srgb,var(--wn) 18%,transparent)">📷 読み取った内容です。<b>正しく読み取れていないことがあります。</b>お店、日付、商品名、数量、金額、合計を、レシートと見比べて、直してから保存してください。${b.tot!=null?'<br>レシートの'+(b.tax=='ex'?'小計（税抜）':'合計')+'（'+yen(b.tot)+'）を、合計欄に入れました。商品の合計とずれるときは、「金額調整」として記録されます。':''}${b.found==0?'<br>商品を読み取れませんでした。「＋ 行を追加」で、入力してください。':''}</div>`;
 const drawer=()=>`<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">Kaimemo</h2>${[['home','🛒 買い物リスト'],['hist','🧾 レシート帳'],['stat','📊 統計'],['budget','💰 予算'],['advisor','🤖 AI買い物アドバイザー'],['rank','🏆 ランキング'],['tips','💡 豆知識'],['recipe','🍳 お助けレシピ'],['diary','📔 料理日記'],['notes','📝 メモ'],['calc','🧮 電卓'],['stores','🏬 店舗登録'],['backup','💾 バックアップ']].map(x=>`<button data-a="go" data-i="${x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
 const modal=()=>`<div class="ov"><div class="dl"><p style="margin:0">${V.modal.msg}</p><div class="btns" style="flex-wrap:wrap"><button data-a="mno">キャンセル</button>${V.modal.x?`<button class="sec" data-a="mx">${V.modal.x.label}</button>`:''}<button class="pri" data-a="myes">${V.modal.ok||'OK'}</button></div></div></div>`;
 
