@@ -509,7 +509,7 @@ function hlName(name,q){const toks=q.split(/[\s　]+/).filter(Boolean);if(!toks.
  for(let i=chars.length-2;i>=0;i--)if(rem[i]&&mark[i+1])mark[i]=true;
  let out='',on=false;chars.forEach((c,i)=>{if(mark[i]&&!on){out+='<mark class="hl">';on=true}if(!mark[i]&&on){out+='</mark>';on=false}out+=esc(c)});if(on)out+='</mark>';return out}
 // ===== レシートの読み取り（OCR）。写真はこの端末の中で処理します =====
-const OCR_MSG='<b>📷 レシートを読み取ります</b><br>正しく読み取れないことがあります（文字の読み違い、抜け、金額のずれなど）。読み取ったあとに、お店・日付・商品名・金額を、必ず確認して直してください。<br><span class="pp">写真は、この端末の中で処理し、外部には送りません。はじめて使うときだけ、読み取り用のプログラムとデータを、ネットからダウンロードします（数MB〜十数MB。Wi-Fiがおすすめです）。読み取りには、数十秒かかることがあります。</span>';
+const OCR_MSG='<b>📷 レシートを読み取ります</b><br>正しく読み取れないことがあります（文字の読み違い、抜け、金額のずれなど）。読み取ったあとに、お店・日付・商品名・金額を、必ず確認して直してください。<br><span class="pp">写真は、この端末の中で処理し、外部には送りません。はじめて使うときだけ、読み取り用のプログラムとデータを、ネットからダウンロードします（約30MB。Wi-Fiがおすすめです）。読み取りには、数十秒かかることがあります。</span>';
 let tessP=null,ocrJob=0;
 function loadTess(){if(window.Tesseract)return Promise.resolve();return tessP||(tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>res();s.onerror=()=>{tessP=null;rej(new Error('load'))};document.head.appendChild(s)}))}
 // ===== レシート読み取り v2（画像の補正・位置情報つきOCR・位置関係を使った解析・整合性チェック）=====
@@ -556,7 +556,7 @@ const KW={
  tax:/外税|内税|消費税|税額|うち税|税率|対象/,
  pay:/お?預[りか]|お釣|おつり|釣[銭り]|現金|クレジット|カード|PayPay|ペイペイ|電子マネー|交通系|Suica|WAON|nanaco|楽天|d払い|QUICPay|お?支払|ご利用|残高|ポイント/i,
  disc:/値引|割引|ディスカウント|クーポン|割\s*引/,
- head:/〒|TEL|Tel|電話|FAX|登録番号|領収|レシート|担当|レジ|責任者|伝票|ありがとう|またお越し|営業|www\.|http|ご来店|会員|スタンプ|いらっしゃい|\d{2,4}-\d{2,4}-\d{3,4}/
+ head:/〒|TEL|Tel|電話|FAX|登録番号|領収|レシート|担当|レジ(?!袋)|責任者|伝票|ありがとう|またお越し|営業|www\.|http|ご来店|会員|スタンプ|いらっしゃい|\d{2,4}-\d{2,4}-\d{3,4}/
 };
 const isCJK=ch=>/[\u3040-\u30ff\u4e00-\u9fff\u31f0-\u31ff]/.test(ch);
 const LET=/[\u3040-\u30ff\u4e00-\u9fffA-Za-z]/;
@@ -566,11 +566,11 @@ const MARK=/^(?:[*※軽ⅠⅡ#★☆Ⓡ®"'’)）\]】]|[(（]?[0-9]{1,2}%[)�
 function joinTokens(ws){let s='';ws.forEach((w,i)=>{if(i){const p=ws[i-1],gap=w.x0-p.x1,hh=Math.max(1,(w.y1-w.y0));const a=p.t.slice(-1),b=w.t[0];s+=(isCJK(a)&&isCJK(b)&&gap<hh*1.2)?'':' '}s+=w.t});return s.normalize('NFKC')}
 function qtyOf(s){let rest=s,q=null,u=null,conflict=false;
  const cu=x=>/^(個|点|コ|ヶ|ケ|こ)$/.test(x||'');
- let m=rest.match(/(\d{1,6})\s*(円|個|点|コ|ヶ|ケ)?\s*[×xX＊*@]\s*¥?\s*(\d{1,6})\s*(円|個|点|コ|ヶ|ケ)?/);
+ let m=rest.match(/(\d{1,6})\s*(円|個|点|コ|ヶ|ケ)?\s*[×xX＊*@]\s*(?:単価?|@)?\s*¥?\s*(\d{1,6})\s*(円|個|点|コ|ヶ|ケ)?/);
  if(m){const a=+m[1],sa=m[2],b=+m[3],sb=m[4];if(cu(sa)){q=a;u=b}else if(cu(sb)){q=b;u=a}else if(sa=='円'){u=a;q=b}else if(sb=='円'){q=a;u=b}else{q=Math.min(a,b);u=Math.max(a,b)}rest=rest.replace(m[0],' ')}
  else{m=rest.match(/(\d{1,3})\s*(個|点|コ|ヶ|ケ|こ)(?![A-Za-z])/);if(m){q=+m[1];rest=rest.replace(m[0],' ')}
   else{m=rest.match(/[×xX＊]\s*(\d{1,3})(?!\d)/);if(m){q=+m[1];rest=rest.replace(m[0],' ')}}
-  const m2=rest.match(/@\s*¥?\s*(\d{1,6})/);if(m2){u=+m2[1];rest=rest.replace(m2[0],' ')}}
+  const m2=rest.match(/(?:@|単価)\s*¥?\s*(\d{1,6})/);if(m2){u=+m2[1];rest=rest.replace(m2[0],' ')}}
  if(q!=null&&(q<1||q>999))conflict=true;return {q,u,rest:rest.replace(/\s+/g,' ').trim(),conflict}}
 function cleanName(s){return s.replace(/^\s*\d{6,}\s*/,'').replace(/^\s*[A-Z]{0,2}\d{3,5}\s+/,'').replace(/^[*※軽#.\-・●○◎▲△＊☆★\s]+/,'').replace(/^[(（]?\d{1,2}[)）.]?\s+(?=\D)/,'').replace(/[*※軽#\s]+$/,'').replace(/\s+/g,' ').trim()}
 function findDate(lines){const td=today(),Y=+td.slice(0,4),T=td;
@@ -603,7 +603,7 @@ function analyzeWords(words,W,H,rawText){
  const leftText=L=>joinTokens(L.price?L.ws.slice(0,L.price.idx):L.ws).replace(/[¥\\￥Y]$/,'').trim();
  // 商品の範囲（最初の小計・合計の行まで）
  let sumIdx=lines.findIndex(L=>KW.sum.test(L.text)&&L.price);if(sumIdx<0)sumIdx=lines.findIndex(L=>KW.tax.test(L.text)||KW.pay.test(L.text)&&L.price);const end=sumIdx<0?lines.length:sumIdx;
- const items=[],disc=[];let pend=null;
+ const items=[],disc=[];let pend=null,pq=null;
  for(let i=0;i<end;i++){const L=lines[i],t=L.text;
   if(KW.head.test(t)||/\d{4}\s*[年\/.\-]\s*\d|\d{1,2}:\d{2}/.test(t)){pend=null;continue}
   if(KW.disc.test(t)&&L.price){disc.push(-Math.abs(L.price.v));continue}
@@ -612,10 +612,12 @@ function analyzeWords(words,W,H,rawText){
   if(L.price&&!hasLet){ // 数量だけの行（商品名の下に、数量や金額がある形式）
    const last=items[items.length-1];if(pend&&!last||pend&&last&&pend.i>last.i){items.push({n:pend.name,p:L.price.v,q:1,flags:[],i:i,conf:pend.c,priceConf:L.price.c,inCol:L.inCol,lineIdx:i});pend=null}
    const it=items[items.length-1];if(it&&(qo.q!=null||qo.u!=null)){applyQty(it,qo,L.price.v)}continue}
-  if(!hasLet){pend=null;continue}
+  if(!hasLet){ // 金額のない数量行（「2コX @98」）：直前の商品の金額と合えば直前へ、合わなければ次の商品へ
+   if(qo.q!=null&&qo.u!=null&&!qo.conflict){const last=items[items.length-1];if(last&&!last.hadQty&&i-last.lineIdx<=1&&last.p===qo.q*qo.u)applyQty(last,qo,last.p);else pq={q:qo.q,u:qo.u,i}}
+   pend=null;continue}
   const name=cleanName(qo.rest);if(!name||!LET.test(name)){continue}
   if(L.price){let nm=name,cf=L.c;if(pend&&i-pend.i<=2&&(L.price.v>0)&&name.length<=8&&/^[\dA-Za-z.]+\s*(ml|g|kg|l|L|cc|個|枚|本)?/.test(name)){nm=pend.name+name}else if(pend&&i-pend.i<=2&&name.length<=4){nm=pend.name+name}
-   const it={n:nm,p:L.price.v,q:1,flags:[],i,conf:Math.min(cf,pend?pend.c:100),priceConf:L.price.c,inCol:L.inCol,lineIdx:i};if(qo.q!=null||qo.u!=null)applyQty(it,qo,L.price.v);items.push(it);pend=null}
+   const it={n:nm,p:L.price.v,q:1,flags:[],i,conf:Math.min(cf,pend?pend.c:100),priceConf:L.price.c,inCol:L.inCol,lineIdx:i};if(qo.q!=null||qo.u!=null)applyQty(it,qo,L.price.v);else if(pq&&i-pq.i<=2&&pq.q*pq.u===L.price.v)applyQty(it,{q:pq.q,u:pq.u,conflict:false},L.price.v);pq=null;items.push(it);pend=null}
   else{pend=pend&&i-pend.i<=1?{name:pend.name+name,i,c:Math.min(pend.c,L.c)}:{name,i,c:L.c}}
  }
  function applyQty(it,qo,amount){it.hadQty=true;if(qo.conflict){it.q='';it.flags.push('数量が読み取れません');return}
@@ -653,17 +655,208 @@ const goodEnough=a=>a.items.length>=2&&(a.consistent||a.avgConf>=80)&&a.flagCoun
 function ocrReview(a){const ex=a.taxKind=='out',rows=a.items.map(x=>({n:x.n,q:String(x.q),u:'個',p:String(x.p),c:true,add:true,w:x.flags.length?x.flags.join(' / '):null}));if(!rows.length)rows.push({n:'',q:'1',u:'個',p:'',c:false,add:true});
  const tot=a.items.length?(ex?a.sub:(a.total!=null?a.total:null)):null;
  V.b={id:null,adhoc:true,ocr:true,store:a.store,date:a.date,memo:'',tax:ex?'ex':'in',pay:a.pay||'PayPay',tot:tot==null?null:tot,rows,raw:a.raw,found:a.items.length,warns:a.warns,flags:{store:a.storeFlag,date:a.dateFlag},storeCands:a.storeCands};V.scan=null;V.v='buy';R()}
-async function ocrStart(file){const job=++ocrJob;V.v='scan';V.scan={err:null};R();let w=null;
- const setm=(t,p)=>{if(job!==ocrJob)return;const m=$('#scm'),b=$('#scb');if(m&&t)m.textContent=t;if(b&&p!=null)b.style.width=Math.max(3,Math.round(p*100))+'%'};
- try{setm('画像を整えています…',0.05);const v=await prepVariants(file);if(job!==ocrJob)return;setm('読み取りの準備をしています…',0.1);await loadTess();if(job!==ocrJob)return;
+// ===== レシート読み取り v3（PaddleOCR PP-OCRv5 mobile：文字の検出＋認識。端末内で処理）=====
+// モデル：PaddlePaddle公式 ONNX（Apache-2.0）。実行：onnxruntime-web（wasm）。2回目以降はキャッシュを使用
+const PO={ort:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/',
+ det:'https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx',
+ rec:'https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/ed152b8b495f84de93cda5709d768548a9127622/inference.onnx',
+ dic:'https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/ed152b8b495f84de93cda5709d768548a9127622/inference.yml',cache:'kaimemo-ocr-v3'};
+let poP=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=()=>res();s.onerror=()=>{s.remove();rej(new Error('load'))};document.head.appendChild(s)})}
+async function fetchBin(url,onp){let c=null;try{if(window.caches)c=await caches.open(PO.cache)}catch(e){}
+ if(c){try{const hit=await c.match(url);if(hit){const b=await hit.arrayBuffer();onp&&onp(1);return b}}catch(e){}}
+ let r;try{r=await fetch(url,{mode:'cors'})}catch(e){throw new Error('load')}if(!r.ok)throw new Error('load');
+ const tot=+r.headers.get('content-length')||0;let buf;
+ if(r.body&&r.body.getReader&&tot&&onp){const rd=r.body.getReader(),parts=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(Math.min(1,n/tot))}const u=new Uint8Array(n);let o=0;for(const p of parts){u.set(p,o);o+=p.length}buf=u.buffer}
+ else buf=await r.arrayBuffer();
+ if(c){try{await c.put(url,new Response(buf.slice(0)))}catch(e){}}onp&&onp(1);return buf}
+// 認識用の文字一覧（inference.yml の character_dict）。先頭が空白(blank)、末尾に半角スペース
+function parseDict(y){const L=y.split(/\r?\n/),i=L.findIndex(s=>/^\s*character_dict:\s*$/.test(s)),d=[];if(i<0)throw new Error('dict');
+ for(let j=i+1;j<L.length;j++){const m=L[j].match(/^\s+- (.+)$/);if(!m)break;let s=m[1];if(/^'.+'$/.test(s))s=s.slice(1,-1).replace(/''/g,"'");else if(/^".+"$/.test(s)){try{s=JSON.parse(s)}catch(e){}}d.push(s)}
+ if(d.length<1000)throw new Error('dict');d.push(' ');return d}
+function loadPaddle(onp){return poP||(poP=(async()=>{
+ if(!window.ort)await loadScript(PO.ort+'ort.wasm.min.js');if(!window.ort)throw new Error('load');
+ ort.env.wasm.wasmPaths=PO.ort;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+ const pr=[0,0,0],W=[4.8,16.5,0.2],up=()=>onp&&onp((pr[0]*W[0]+pr[1]*W[1]+pr[2]*W[2])/(W[0]+W[1]+W[2]));
+ const [db,rb,yb]=await Promise.all([fetchBin(PO.det,p=>{pr[0]=p;up()}),fetchBin(PO.rec,p=>{pr[1]=p;up()}),fetchBin(PO.dic,p=>{pr[2]=p;up()})]);
+ const dict=parseDict(new TextDecoder('utf-8').decode(yb)),o={executionProviders:['wasm'],graphOptimizationLevel:'all'};
+ const det=await ort.InferenceSession.create(new Uint8Array(db),o),rec=await ort.InferenceSession.create(new Uint8Array(rb),o);
+ return {det,rec,dict}})().catch(e=>{poP=null;throw e}))}
+// 文字領域の検出（DB）。縦長のレシートは帯に分けて処理
+function segBoxes(pm,w,h){const lab=new Uint8Array(w*h),out=[],st=[];
+ for(let i=0;i<w*h;i++){if(lab[i]||pm[i]<=0.3)continue;let x0=w,x1=0,y0=h,y1=0,n=0;st.push(i);lab[i]=1;
+  while(st.length){const p=st.pop(),x=p%w,y=(p-x)/w;n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+   if(x>0&&!lab[p-1]&&pm[p-1]>0.3){lab[p-1]=1;st.push(p-1)}if(x<w-1&&!lab[p+1]&&pm[p+1]>0.3){lab[p+1]=1;st.push(p+1)}
+   if(y>0&&!lab[p-w]&&pm[p-w]>0.3){lab[p-w]=1;st.push(p-w)}if(y<h-1&&!lab[p+w]&&pm[p+w]>0.3){lab[p+w]=1;st.push(p+w)}}
+  const bw=x1-x0+1,bh=y1-y0+1;if(n<6||Math.min(bw,bh)<2)continue;
+  let s=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)s+=pm[y*w+x];s/=bw*bh;if(s<0.5)continue;
+  const d=bw*bh*1.5/(2*(bw+bh));out.push({x0:x0-d,y0:y0-d,x1:x1+1+d,y1:y1+1+d,s})}
+ return out}
+async function detBoxes(P,cv,job){const W0=cv.width,H0=cv.height,dw=Math.max(32,Math.round(Math.min(W0,1024)/32)*32),sc=dw/W0,fh=Math.max(1,Math.round(H0*sc));
+ const s=document.createElement('canvas');s.width=dw;s.height=fh;const sx=s.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(cv,0,0,dw,fh);
+ const TH=1280,OV=128,mean=[0.485,0.456,0.406],sd=[0.229,0.224,0.225],boxes=[];
+ for(let y0=0;;y0+=TH-OV){const th=Math.min(TH,fh-y0),ph=Math.max(32,Math.ceil(th/32)*32),N=dw*ph,M=dw*th,d=sx.getImageData(0,y0,dw,th).data,t=new Float32Array(3*N);
+  for(let c=0;c<3;c++){const b=c*N,m=mean[c],q=sd[c];for(let i=0;i<N;i++)t[b+i]=((i<M?d[i*4+2-c]:255)/255-m)/q}
+  const out=await P.det.run({[P.det.inputNames[0]]:new ort.Tensor('float32',t,[1,3,ph,dw])}),pm=out[P.det.outputNames[0]].data;
+  const c0=y0?OV/2:0,c1=y0+th>=fh?th:th-OV/2;
+  segBoxes(pm,dw,th).forEach(b=>{const cy=(b.y0+b.y1)/2;if(cy<c0||cy>=c1)return;const x0=Math.max(0,b.x0/sc),x1=Math.min(W0,b.x1/sc),yy0=Math.max(0,(b.y0+y0)/sc),yy1=Math.min(H0,(b.y1+y0)/sc);if(x1-x0>=4&&yy1-yy0>=4)boxes.push({x0,y0:yy0,x1,y1:yy1,s:b.s})});
+  if(y0+th>=fh)break;await tick();if(job!==ocrJob){s.width=s.height=0;return null}}
+ s.width=s.height=0;return boxes}
+// 文字の認識（CTC）。文字ごとの位置も返す
+// 空白(blank)が最大でも、2番目の文字が0.15以上なら採用（細い・かすれた文字の抜け対策）。直前と同じ文字は重ねない
+// alt：2・3番目の候補（語の補正に使用）
+function ctcDecode(pd,j,T,C,dict,k){const cs=[],sp=dict.length;let prev=0,lastI=-9,lastK=0,cur=null;
+ for(let t=0;t<T;t++){const o=(j*T+t)*C,b0=pd[o];let i1=0,v1=-1,i2=0,v2=-1,i3=0,v3=-1;
+  for(let c=1;c<C;c++){const v=pd[o+c];if(v>v3){if(v>v1){i3=i2;v3=v2;i2=i1;v2=v1;i1=c;v1=v}else if(v>v2){i3=i2;v3=v2;i2=c;v2=v}else{i3=c;v3=v}}}
+  let lb=0,lp=b0;if(v1>b0){lb=i1;lp=v1}else if(i1!==sp&&v1>=0.15&&!(i1===lastK&&t-lastI<=3)){lb=i1;lp=v1}
+  const alt=()=>[[dict[i2-1],v2],[dict[i3-1],v3]].filter(a=>a[0]!=null&&a[1]>0);
+  if(lb&&lb!==prev){const ch=dict[lb-1];if(ch!=null){cur={ch,p:lp,f:Math.min(1,(t+0.5)/T*k),alt:alt()};cs.push(cur);lastI=t;lastK=lb}}
+  else if(lb){lastI=t;if(cur&&lb===lastK&&lp>cur.p){cur.p=lp;cur.alt=alt()}}
+  prev=lb}
+ return cs}
+// px・py：切り出しの余白（行の高さに対する比）。文字の位置 x は画像上の座標
+async function recBoxes(P,cv,boxes,job,onp,px,py){const res=new Array(boxes.length),BS=6,HH=48,W0=cv.width,H0=cv.height;px=px||0;py=py||0;
+ const its=boxes.map((b0,i)=>{const h=b0.y1-b0.y0,b={x0:Math.max(0,b0.x0-h*px),x1:Math.min(W0,b0.x1+h*px),y0:Math.max(0,b0.y0-h*py),y1:Math.min(H0,b0.y1+h*py)};return {b,i,r:(b.x1-b.x0)/Math.max(1,b.y1-b.y0)}}).sort((a,b)=>a.r-b.r);
+ const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});
+ for(let k=0;k<its.length;k+=BS){const g=its.slice(k,k+BS),Wt=Math.min(3200,Math.ceil(HH*Math.max(320/HH,...g.map(e=>e.r)))),S=3*HH*Wt,T=new Float32Array(g.length*S);
+  g.forEach((e,j)=>{const b=e.b,bw=b.x1-b.x0,bh=b.y1-b.y0,rw=Math.max(1,Math.min(Wt,Math.ceil(HH*bw/bh)));e.rw=rw;
+   c.width=rw;c.height=HH;x.imageSmoothingQuality='high';x.drawImage(cv,b.x0,b.y0,bw,bh,0,0,rw,HH);const d=x.getImageData(0,0,rw,HH).data,o=j*S;
+   for(let y=0;y<HH;y++)for(let xx=0;xx<rw;xx++){const p=(y*rw+xx)*4,q=o+y*Wt+xx;T[q]=d[p+2]/127.5-1;T[q+HH*Wt]=d[p+1]/127.5-1;T[q+2*HH*Wt]=d[p]/127.5-1}});
+  const out=await P.rec.run({[P.rec.inputNames[0]]:new ort.Tensor('float32',T,[g.length,3,HH,Wt])}),o=out[P.rec.outputNames[0]],Tt=o.dims[1],C=o.dims[2];
+  g.forEach((e,j)=>{const cs=ctcDecode(o.data,j,Tt,C,P.dict,Wt/e.rw),bw=e.b.x1-e.b.x0;cs.forEach(c=>{c.x=e.b.x0+c.f*bw});res[e.i]=cs});
+  onp&&onp(Math.min(1,(k+BS)/its.length));await tick();if(job!==ocrJob){c.width=c.height=0;return null}}
+ c.width=c.height=0;return res}
+const avgP=cs=>cs&&cs.length?cs.reduce((a,c)=>a+c.p,0)/cs.length:0;
+// 2つの認識結果を文字単位で突き合わせて合成（X：主、Y：従）
+// 違う文字：Xの確信度がlow未満で、YがX＋gainより高いときだけYを採用。Yだけにある文字：確信度ins以上で行の範囲内のときだけ追加
+function mergeRec(X,Y,b,gain,low,ins,emptyOk){X=X||[];Y=Y||[];const h=b.y1-b.y0,inB=c=>c.x>=b.x0-h*0.2&&c.x<=b.x1+h*0.2;
+ if(!Y.length)return X;if(!X.length)return emptyOk?Y.filter(c=>c.p>=ins&&c.x>=b.x0&&c.x<=b.x1):X;
+ const n=X.length,m=Y.length,D=[];for(let i=0;i<=n;i++){D.push(new Uint16Array(m+1));D[i][0]=i}for(let j=0;j<=m;j++)D[0][j]=j;
+ for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(X[i-1].ch===Y[j-1].ch?0:1));
+ const ops=[];let i=n,j=m;
+ while(i>0||j>0){const x=X[i-1],y=Y[j-1];
+  if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(x.ch===y.ch?0:1)){
+   if(x.ch===y.ch)ops.push(y.p>x.p?{...x,p:y.p}:x);
+   else ops.push(x.p<low&&y.p>x.p+gain?{...y,alt:[[x.ch,x.p],...(y.alt||[])]}:{...x,alt:[...(x.alt||[]),[y.ch,y.p]]});i--;j--}
+  else if(i>0&&D[i][j]===D[i-1][j]+1){ops.push(x);i--}
+  else{if(y.p>=ins&&inB(y))ops.push({...y,ins:1});j--}}
+ ops.reverse();const out=[];
+ // 追加する文字：隣と同じ文字、隣と位置が重なる文字は入れない。行の端に足す文字は、行の範囲内のものだけ（隣の行の文字を拾わない）
+ ops.forEach((c,k)=>{if(!c.ins){out.push(c);return}const pv=out[out.length-1],nx=ops.slice(k+1).find(z=>!z.ins);
+  if((!pv||!nx)&&(c.x<b.x0||c.x>b.x1))return;
+  if(pv&&(pv.ch===c.ch||Math.abs(pv.x-c.x)<h*0.25))return;if(nx&&(nx.ch===c.ch||Math.abs(nx.x-c.x)<h*0.25))return;const {ins:_,...z}=c;out.push(z)});
+ return out}
+// 中国語の字形で出た文字を日本語の字形へ
+const SIMP=new Map();'值値雞鶏鷄鶏鹅鶏计計买買卖売价価现現预預额額钱銭费費发発门門东東业業电電话話员員录録书書证証领領收収实実单単对対应応时時间間经経营営选選优優积積鸡鶏鱼魚鲜鮮汤湯饭飯饮飲烧焼盐塩酱醤圆円让譲认認记記说説读読请請谢謝识識设設订訂务務动動劳労华華为為个個专専两両严厳亚亜从従仓倉关関兴興养養军軍农農冻凍净浄减減凉涼则則创創剂剤势勢历歴压圧县県变変响響团団园園围囲图図场場坏壊块塊坚堅处処备備复復头頭夺奪妇婦宽寛层層岁歳岛島带帯广広库庫开開张張强強归帰彻徹总総恶悪战戦扩拡扫掃扬揚护護报報拥擁择択挂掛换換损損摄撮敌敵无無显顕晚晩暂暫术術杂雑权権极極构構标標树樹样様桥橋检検欢歓气気汉漢测測济済浓濃润潤满満灵霊烟煙热熱爱愛环環疗療监監盖蓋盘盤础礎确確种種稳穏竞競笔筆简簡粮糧纪紀约約级級纯純纸紙线線练練组組细細织織终終结結绘絵给給络絡绝絶统統继継绩績续続绿緑维維缩縮罗羅职職联連肠腸肤膚脑脳脏臓艺芸节節药薬获獲蓝藍虑慮补補观観规規视視览覧觉覚讨討训訓议議讲講许許论論访訪评評诉訴词詞译訳试試诚誠该該详詳语語误誤课課调調谈談贝貝负負财財责責败敗货貨质質购購贮貯贴貼贵貴贷貸贸貿贺賀资資赏賞赠贈车車轨軌转転轮輪软軟轻軽载載较較输輸边辺达達过過运運还還这這进進远遠违違连連迟遅适適递逓遗遺邮郵邻隣释釈鉴鑑针針钟鐘钢鋼铁鉄铃鈴铜銅银銀锁鎖锅鍋错錯键鍵长長闭閉问問闻聞阅閲队隊阳陽阴陰阶階际際陆陸险険隐隠难難雾霧页頁顶頂项項顺順须須顾顧频頻题題颜顔风風飞飛饰飾饱飽饼餅馆館马馬驱駆验験鸟鳥齐斉齿歯龙竜龟亀伤傷债債倾傾偿償兰蘭册冊决決况況剑剣剧劇劝勧协協厅庁叹嘆听聴启啓坛壇壳殻奋奮奖奨妆粧娱娯孙孫宁寧审審宪憲宾賓寻尋导導岭嶺币幣师師帐帳庆慶废廃异異弃棄忆憶忧憂怀懐态態恼悩悬懸惊驚惯慣愿願戏戯挥揮摇揺杀殺栏欄梦夢污汚浊濁涡渦涩渋渔漁滤濾灾災炼錬烦煩犹猶狱獄矿鉱离離穷窮笼籠筑築篮籃紧緊纠糾红紅纤繊纱紗纲綱纳納纵縦纷紛纹紋纺紡绅紳绍紹绞絞绢絹绪緒绳縄绵綿缓緩编編缘縁缝縫网網罚罰习習聪聡肿腫胜勝脉脈舰艦苍蒼范範荣栄莲蓮萤蛍袭襲见見'.replace(/(.)(.)/gu,(m,a,b)=>{SIMP.set(a,b);return ''});
+// カタカナの間にある、形の似た漢字・ひらがなをカタカナへ（力→カ、口→ロ、一→ー など）
+const KLIKE={'力':'カ','口':'ロ','工':'エ','二':'ニ','八':'ハ','夕':'タ','卜':'ト','へ':'ヘ','べ':'ベ','ぺ':'ペ','り':'リ','千':'チ','才':'オ','十':'ナ'},isKata=c=>/^[ァ-ヺーｦ-ﾟ]$/.test(c||''),kOk=c=>c==null||isKata(c)||/^[\s\d]$/.test(c);
+// 語の補正用の辞書（レシートの用語・食品名・レシピの材料・過去の商品名・登録店舗）
+const LEXB='小計 合計 総合計 外税 内税 消費税 税込 税抜 税額 対象 お預り お預かり 預り お釣り お釣 釣銭 釣り 現金 値引 値引き 割引 点数 お買上 お買上げ 買上 買上点数 領収証 領収書 クレジット 電子マネー ポイント 登録番号 軽減税率 標準税率 担当 責任者 '+
+ '牛乳 豆乳 低脂肪 豆腐 絹ごし 木綿 納豆 油揚 厚揚 玉子 鶏卵 鶏肉 若鶏 鶏もも 鶏むね 豚肉 牛肉 合挽 挽肉 ひき肉 切落し 切り落とし 薄切り 細切れ こま切れ 国産 外国産 精肉 鮮魚 刺身 生鮭 塩鮭 明太子 たらこ 蒲鉾 竹輪 ちくわ かまぼこ 白菜 大根 人参 玉葱 玉ねぎ 長葱 長ねぎ 胡瓜 茄子 椎茸 舞茸 生姜 小松菜 水菜 春菊 蓮根 牛蒡 南瓜 枝豆 林檎 蜜柑 葡萄 檸檬 果物 野菜 冷凍 食品 惣菜 弁当 寿司 おにぎり 食パン 菓子 洋菓子 和菓子 菓子パン 精米 無洗米 中華麺 うどん 蕎麦 素麺 焼そば 醤油 味噌 味醂 みりん 料理酒 砂糖 胡椒 サラダ油 胡麻油 ごま油 天然水 緑茶 麦茶 烏龍茶 珈琲 紅茶 炭酸 飲料 発泡酒 酎ハイ 日本酒 焼酎 洗剤 柔軟剤 漂白剤 歯磨 石鹸 乳酸菌 生クリーム 成分無調整 特売 増量 徳用 個入 枚入 本入 袋入 レジ袋 有料 '+
+ 'キャベツ レタス トマト ピーマン ブロッコリー バナナ オレンジ キウイ アボカド ベーコン ウインナー ソーセージ チーズ バター マーガリン ヨーグルト アイス カレー ルウ シチュー スパゲッティ パスタ コーヒー ジュース コーラ チョコ チョコレート クッキー ビスケット ポテト チップス スナック ラーメン カップ ペットボトル ティッシュ トイレット ペーパー マヨネーズ ケチャップ ソース 中辛 甘口 辛口';
+let LEX=null;
+function buildLex(){const ws=new Set();const add=s=>{String(s||'').normalize('NFKC').replace(/[（(][^）)]*[）)]/g,' ').split(/[\s・、,/]+/).forEach(w=>{const a=[...w];if(a.length>=2&&a.length<=12)ws.add(w)})};
+ LEXB.split(' ').forEach(add);try{RECIPES.forEach(r=>{add(r.n);(r.m||[]).forEach(m=>add(m[0]))})}catch(e){}
+ try{(S.hist||[]).forEach(h=>{add(h.store);(h.items||[]).forEach(x=>{if(!x.adj)add(x.name)})});(S.lists||[]).forEach(l=>(l.items||[]).forEach(x=>add(x.n)));(S.stores||[]).forEach(add)}catch(e){}
+ LEX=[...ws].map(w=>[...w]).sort((a,b)=>b.length-a.length)}
+// 自信の低い文字を、候補(alt)で辞書の語に合わせる。正しく読めている語(完全一致)は変えない
+function lexFix(a){if(!LEX)buildLex();if(a.length<2)return a;const used=new Uint8Array(a.length),n=a.length;
+ for(const w of LEX){const m=w.length;if(m>n)continue;for(let s=0;s+m<=n;s++){let ok=true;for(let i=0;i<m;i++)if(a[s+i].ch!==w[i]){ok=false;break}if(ok)for(let i=0;i<m;i++)used[s+i]=1}}
+ for(const w of LEX){const m=w.length;if(m>n)continue;
+  for(let s=0;s+m<=n;s++){let mis=0,ok=true;
+   for(let i=0;i<m;i++){const c=a[s+i];if(c.ch===w[i])continue;if(used[s+i]||c.p>=0.9||!c.alt||!c.alt.some(x=>x[0]===w[i]&&x[1]>=0.05)){ok=false;break}mis++}
+   if(ok&&mis&&mis*2<=m)for(let i=0;i<m;i++){a[s+i].ch=w[i];used[s+i]=1}}}
+ return a}
+function fixChars(cs){const a=lexFix(cs.map(c=>({...c,ch:SIMP.get(c.ch)||c.ch,alt:(c.alt||[]).map(x=>[SIMP.get(x[0])||x[0],x[1]])})));
+ for(let i=0;i<a.length;i++){const ch=a[i].ch,p=i?a[i-1].ch:null,n=i<a.length-1?a[i+1].ch:null;
+  if(ch==='一'&&isKata(p))a[i].ch='ー';
+  else if(KLIKE[ch]&&kOk(p)&&kOk(n)&&(isKata(p)||isKata(n))&&!(ch==='十'||ch==='千')||KLIKE[ch]&&(ch==='十'||ch==='千')&&isKata(p)&&isKata(n))a[i].ch=KLIKE[ch]}
+ return a}
+// 認識結果を、位置つきの単語に分ける（空白、文字の間の大きなすき間、¥の前、金額と記号の境目）
+function toWords(boxes,rs){const out=[];
+ boxes.forEach((b,i)=>{const cs=fixChars(rs[i]||[]);if(!cs.length)return;const bw=b.x1-b.x0,bh=b.y1-b.y0,hw=Math.min(bh*0.4,bw/2);let cur=[];
+  const flush=()=>{if(!cur.length)return;const t=cur.map(c=>c.ch).join('').replace(/\(?cid:\d*\)?/g,'').trim();if(t){const xa=cur[0].x,xb=cur[cur.length-1].x;out.push({t,x0:Math.max(b.x0,xa-hw),x1:Math.min(b.x1,xb+hw),y0:b.y0,y1:b.y1,c:100*avgP(cur)})}cur=[]};
+  cs.forEach(c=>{if(/^\s$/.test(c.ch)){flush();return}
+   if(cur.length){const pv=cur[cur.length-1].ch,gap=c.x-cur[cur.length-1].x,dg=x=>/^[0-9０-９,，]$/.test(x),mk=x=>/^[※*＊軽#＃]$/.test(x);
+    if(gap>bh*1.6||/^[¥￥\\]$/.test(c.ch)&&LET.test(pv)||dg(pv)&&mk(c.ch)||mk(pv)&&dg(c.ch))flush()}
+   cur.push(c)});flush()});
+ return out}
+// 1回分の読み取り（検出→認識→読み取りにくい行は補正画像で読み直し）
+async function paddleOnce(P,A,B,job,setm,p0,p1,pre){const sp=(t,p)=>setm(t,p0+(p1-p0)*p);
+ sp('文字の場所を探しています…',0);const boxes=pre||await detBoxes(P,A,job);if(!boxes)return null;
+ if(!boxes.length)return {boxes,rs:[],words:[]};
+ // 余白の違う2通りの切り出しで読み、文字単位で合成。補正画像(B)は、自信の低い文字と抜けの補完だけに使う
+ sp('文字を読み取っています…',0.15);const r1=await recBoxes(P,A,boxes,job,p=>sp(null,0.15+0.3*p),0.15,0.05);if(!r1)return null;
+ sp('文字を読み取っています…（2回目）',0.45);const r2=await recBoxes(P,A,boxes,job,p=>sp(null,0.45+0.3*p),0.4,0.15);if(!r2)return null;
+ let rs=boxes.map((b,i)=>mergeRec(r1[i],r2[i],b,0.1,0.9,0.6,true));
+ if(B){sp('読み取りにくい文字を、読み直しています…',0.75);const r3=await recBoxes(P,B,boxes,job,p=>sp(null,0.75+0.25*p),0.15,0.05);if(!r3)return null;rs=boxes.map((b,i)=>mergeRec(rs[i],r3[i],b,0.25,0.7,0.9,false))}
+ // 小さすぎる領域（汚れ・模様）の読み取り結果は捨てる
+ const hs=boxes.map(b=>b.y1-b.y0).sort((a,b)=>a-b),mh=hs[hs.length>>1]||0;
+ boxes.forEach((b,i)=>{if(b.y1-b.y0<mh*0.55&&avgP(rs[i])<0.9)rs[i]=[]});
+ rs=dedupOverlap(boxes,rs);
+ return {boxes,rs,words:toWords(boxes,rs)}}
+// 同じ行で重なった領域：ほぼ同じ位置の文字は、確信度の高いほうだけ残す（同じ文字の二重読みを防ぐ）
+function dedupOverlap(boxes,rs){const del=new Set();
+ for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j],mh=Math.min(a.y1-a.y0,b.y1-b.y0);
+  if(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)<mh*0.5||Math.min(a.x1,b.x1)<=Math.max(a.x0,b.x0))continue;
+  (rs[i]||[]).forEach(c=>(rs[j]||[]).forEach(d=>{if(del.has(c)||del.has(d))return;if(Math.abs(c.x-d.x)<mh*0.35)del.add(d.p>c.p?c:d)}))}
+ return del.size?rs.map(r=>(r||[]).filter(c=>!del.has(c))):rs}
+const rawOf=r=>{const ls=[];r.boxes.map((b,i)=>({b,t:fixChars(r.rs[i]||[]).map(c=>c.ch).join('').replace(/\(?cid:\d*\)?/g,'').trim()})).filter(e=>e.t).sort((a,b)=>(a.b.y0+a.b.y1)-(b.b.y0+b.b.y1)).forEach(e=>{const L=ls[ls.length-1],yc=(e.b.y0+e.b.y1)/2,h=e.b.y1-e.b.y0;if(L&&Math.abs(yc-L.yc)<h*0.45)L.es.push(e);else ls.push({yc,es:[e]})});return ls.map(L=>L.es.sort((a,b)=>a.b.x0-b.b.x0).map(e=>e.t).join(' ')).join('\n')};
+async function paddleRun(v,job,setm){
+ setm('読み取りの準備をしています…（初回は、データをダウンロードします）',0.05);
+ const P=await loadPaddle(p=>setm(null,0.05+0.25*p));if(job!==ocrJob)return null;LEX=null;
+ let A=v.A,B=v.B;const tmp=[],free=()=>tmp.forEach(c=>{c.width=c.height=0});
+ try{
+  // 横向きの写真：文字の領域が縦長ばかりなら、90度回して読む
+  setm('写真の向きを確かめています…',0.31);let pre=await detBoxes(P,A,job);if(!pre)return null;
+  if(pre.length>=6&&pre.filter(b=>(b.y1-b.y0)>(b.x1-b.x0)*1.5).length>pre.length*0.6){A=rotateCanvas(A,90);B=rotateCanvas(B,90);tmp.push(A,B);pre=null}
+  let r=await paddleOnce(P,A,B,job,setm,0.33,0.9,pre);if(!r)return null;
+  const conf=x=>x.rs.length?x.rs.reduce((a,c)=>a+avgP(c),0)/x.rs.length:0;
+  // 上下逆さまの写真：読み取りの自信が低ければ、180度回して読み直し、良いほうを使う
+  if(conf(r)<0.7||r.words.length<5){const A2=rotateCanvas(A,180),B2=rotateCanvas(B,180);tmp.push(A2,B2);const r2=await paddleOnce(P,A2,B2,job,setm,0.9,0.98);if(!r2)return null;if(conf(r2)>conf(r)+0.05){r=r2;A=A2}}
+  setm('内容を整理しています…',0.99);
+  const a=analyzeWords(r.words,A.width,A.height,rawOf(r));a.pass='P';return a
+ }finally{free()}}
+// ---------- 読み取り後の補正（登録済みの店舗・過去の商品名・合計との整合）----------
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
+const nk=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'');
+function polish(a){
+ try{const stores=[...new Set([...(S.stores||[]),...(S.hist||[]).map(h=>h.store)])].filter(s=>s&&s!=='未定'&&nk(s).length>=2);
+  const top=String(a.raw||'').split('\n').slice(0,12).map(nk);let hit=null,hs=0;
+  stores.forEach(s=>{const k=nk(s);let sc=0;if(top.some(t=>t.includes(k)))sc=10+k.length;else if(a.store){const d=lev(nk(a.store),k);if(k.length>=3&&d<=Math.max(1,Math.floor(k.length*0.25)))sc=5-d}if(sc>hs){hs=sc;hit=s}});
+  if(hit){a.store=hit;a.storeFlag=false;a.storeCands=[hit,...(a.storeCands||[]).filter(x=>x!==hit)].slice(0,3);a.warns=a.warns.filter(w=>!w.startsWith('お店の名前'))}}catch(e){}
+ try{const voc=[...new Set([...(S.hist||[]).flatMap(h=>(h.items||[]).filter(x=>!x.adj).map(x=>x.name)),...(S.lists||[]).flatMap(l=>(l.items||[]).map(x=>x.n))])].filter(s=>s&&s!=='金額調整');
+  const vk=voc.map(s=>({s,k:nk(s)}));
+  a.items.forEach(it=>{const k=nk(it.n);if(k.length<4||vk.some(v=>v.k===k))return;let best=null,bd=99,tie=false;vk.forEach(v=>{const d=lev(k,v.k);if(d<bd){bd=d;best=v;tie=false}else if(d===bd&&best&&v.k!==best.k)tie=true});
+   if(best&&!tie&&(bd===1||bd===2&&k.length>=7))it.n=best.s})}catch(e){}
+ if(a.consistent||!a.items.length)return a;
+ let target=null,tn='';if(a.sub!=null){target=a.sub;tn='小計'}else if(a.total!=null&&a.taxKind=='out'&&a.tax!=null){target=a.total-a.tax;tn='合計'}else if(a.total!=null&&a.taxKind!='out'){target=a.total;tn='合計'}
+ if(target==null)return a;const qOf=x=>x.q===''?1:x.q,diff=target-(a.items.reduce((s,x)=>s+x.p*qOf(x),0)+(a.disc||0));if(!diff)return a;
+ const near=(x,y)=>{const s=String(x),t=String(y);if(s.length===t.length){let d=0;for(let i=0;i<s.length;i++)if(s[i]!==t[i])d++;return d===1}return Math.abs(s.length-t.length)===1&&lev(s,t)===1};
+ const c=a.items.filter(x=>{const q=qOf(x);if(diff%q)return false;const np=x.p+diff/q;return np>0&&near(x.p,np)});
+ if(c.length===1){const it=c[0],old=it.p;it.p=old+diff/qOf(it);it.flags.push('金額を、レシートの'+tn+'に合わせて直しました（読み取り：'+old+'）');a.consistent=true;a.warns=a.warns.filter(w=>!w.startsWith('商品の金額の合計'))}
+ return a}
+// Tesseract での読み取り（PaddleOCR が使えない端末用）
+async function tessRun(v,job,setm){let w=null;
+ try{setm('読み取りの準備をしています…',0.1);await loadTess();if(job!==ocrJob)return null;
   let phase='準備';w=await Tesseract.createWorker('jpn',1,{logger:m=>{const st=m.status||'';if(st.includes('recognizing'))setm(null,0.15+0.85*(m.progress||0)*(phase=='1'?0.55:1));else if(st.includes('language')||st.includes('traineddata'))setm('日本語のデータを読み込んでいます…（初回のみ）',0.1+0.05*(m.progress||0));}});V.scanW=w;
-  if(job!==ocrJob){await w.terminate();return}
+  if(job!==ocrJob){await w.terminate();return null}
   const run=async(cv,psm,label,ph)=>{phase=ph;setm(label,0.15);try{await w.setParameters({tessedit_pageseg_mode:String(psm),preserve_interword_spaces:'1'})}catch(e){}const r=await w.recognize(cv);return r.data};
-  const d1=await run(v.A,4,'文字を読み取っています…（1回目）','1');if(job!==ocrJob){await w.terminate();return}
+  const d1=await run(v.A,4,'文字を読み取っています…（1回目）','1');if(job!==ocrJob){await w.terminate();return null}
   let best=analyzeWords(wordsOf(d1),v.A.width,v.A.height,d1.text||'');best.pass='A';
-  if(!goodEnough(best)){const d2=await run(v.B,6,'画像を補正して、読み取り直しています…（2回目）','2');if(job!==ocrJob){await w.terminate();return}const a2=analyzeWords(wordsOf(d2),v.B.width,v.B.height,d2.text||'');a2.pass='B';if(a2.score>best.score)best=a2}
-  await w.terminate();V.scanW=null;v.A.width=v.A.height=v.B.width=v.B.height=0;if(job!==ocrJob)return;ocrReview(best)
- }catch(e){if(w){try{await w.terminate()}catch(x){}}V.scanW=null;if(job!==ocrJob)return;V.scan={err:(e&&e.message=='load')?'読み取り用のプログラムを読み込めませんでした。ネットにつながっているか、確認してください。':(e&&e.message=='img')?'画像を開けませんでした。別の写真で、試してください。':'読み取りに失敗しました。ネットにつながっているか確認して、もう一度試してください。'};R()}}
+  if(!goodEnough(best)){const d2=await run(v.B,6,'画像を補正して、読み取り直しています…（2回目）','2');if(job!==ocrJob){await w.terminate();return null}const a2=analyzeWords(wordsOf(d2),v.B.width,v.B.height,d2.text||'');a2.pass='B';if(a2.score>best.score)best=a2}
+  await w.terminate();V.scanW=null;return best
+ }catch(e){if(w){try{await w.terminate()}catch(x){}}V.scanW=null;throw e}}
+async function ocrStart(file){const job=++ocrJob;V.v='scan';V.scan={err:null};R();let v=null;
+ const setm=(t,p)=>{if(job!==ocrJob)return;const m=$('#scm'),b=$('#scb');if(m&&t)m.textContent=t;if(b&&p!=null)b.style.width=Math.max(3,Math.round(p*100))+'%'};
+ try{setm('画像を整えています…',0.03);v=await prepVariants(file);if(job!==ocrJob)return;
+  let best=null;
+  try{best=await paddleRun(v,job,setm)}catch(e){if(job!==ocrJob)return;try{console.warn('PaddleOCR',e)}catch(x){}best=null}
+  if(job!==ocrJob)return;
+  if(!best)best=await tessRun(v,job,setm);
+  if(job!==ocrJob||!best)return;ocrReview(polish(best))
+ }catch(e){V.scanW=null;if(job!==ocrJob)return;V.scan={err:(e&&e.message=='load')?'読み取り用のプログラムを読み込めませんでした。ネットにつながっているか、確認してください。':(e&&e.message=='img')?'画像を開けませんでした。別の写真で、試してください。':'読み取りに失敗しました。ネットにつながっているか確認して、もう一度試してください。'};R()}
+ finally{if(v){v.A.width=v.A.height=v.B.width=v.B.height=0}}}
 const ocrBanner=b=>`<div class="aiw" style="background:color-mix(in srgb,var(--wn) 18%,transparent)">📷 読み取った内容です。<b>正しく読み取れていないことがあります。</b>「要確認」の項目と、下の注意を見て、レシートと見比べて直してから保存してください。${b.tot!=null?'<br>レシートの'+(b.tax=='ex'?'小計（税抜）':'合計')+'（'+yen(b.tot)+'）を、合計欄に入れました。商品の合計とずれるときは、「金額調整」として記録されます。':''}${b.warns&&b.warns.length?'<ul style="margin:6px 0 0;padding-left:1.2em;border:0;list-style:disc">'+b.warns.map(x=>'<li style="display:list-item;padding:0;border:0;margin:2px 0">⚠ '+esc(x)+'</li>').join('')+'</ul>':''}</div>`;
 function clrW(i){const r=V.b.rows[i];if(r&&r.w){r.w=null;const e=$('#rw'+i);if(e)e.classList.remove('warnrow')}}
 function clrF(k){if(V.b.flags&&V.b.flags[k]){V.b.flags[k]=false;const e=$(k=='store'?'#sflag':'#dflag');if(e)e.remove()}}
