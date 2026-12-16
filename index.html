@@ -709,8 +709,11 @@ function analyzeWords(words,W,H,rawText){
 const goodEnough=a=>a.items.length>=2&&(a.consistent||a.avgConf>=80)&&a.flagCount<=Math.ceil(a.items.length*0.3);
 // o：読み取った商品名（学習用）、no：補正前の読み取り（元に戻す用）、nc：商品名の候補、pc：金額の候補（要確認の行だけ）
 function ocrReview(a){const ex=a.taxKind=='out',rows=a.items.map(x=>({n:x.n,q:String(x.q===''?1:x.q),u:'個',p:String(x.p),c:true,add:true,w:x.flags.length?x.flags.join(' / '):null,o:x.o||x.n,no:x.no&&x.no!==x.n?x.no:null,nc:x.nc&&x.nc.length?x.nc:null,pc:x.flags.length&&x.pc&&x.pc.length?x.pc:null}));if(!rows.length)rows.push({n:'',q:'1',u:'個',p:'',c:false,add:true});
- const tot=a.items.length?(ex?a.sub:(a.total!=null?a.total:null)):null;
- V.b={id:null,adhoc:true,ocr:true,store:a.store,date:a.date,memo:'',tax:ex?'ex':'in',pay:a.pay||'PayPay',tot:tot==null?null:tot,rows,raw:a.raw,found:a.items.length,warns:a.warns,flags:{store:a.storeFlag,date:a.dateFlag},storeCands:a.storeCands};V.scan=null;V.v='buy';R()}
+ // 合計欄には税込の合計を入れる（外税で合計が読めないときは 小計＋税）
+ let gt=a.total;if(ex&&a.sub!=null&&a.tax>0&&(gt==null||gt===a.sub))gt=a.sub+a.tax;
+ const inc=ex&&gt!=null&&gt!==a.sub,tot=a.items.length?(ex?(inc?gt:a.sub):a.total):null;
+ if(ex&&!inc&&tot!=null)a.warns.push('税込の合計を読み取れなかったため、小計（税抜）が入っています。レシートを見て合計を直してください。');
+ V.b={id:null,adhoc:true,ocr:true,store:a.store,date:a.date,memo:'',tax:ex&&!inc?'ex':'in',pay:a.pay||'PayPay',tot:tot==null?null:tot,rows,raw:a.raw,found:a.items.length,warns:a.warns,flags:{store:a.storeFlag,date:a.dateFlag},storeCands:a.storeCands};V.scan=null;V.v='buy';R()}
 // ===== レシート読み取り v3（PaddleOCR PP-OCRv5 mobile：文字の検出＋認識。端末内で処理）=====
 // モデル：PaddlePaddle公式 ONNX（Apache-2.0）。実行：onnxruntime-web（wasm）。2回目以降はキャッシュを使用
 const PO={ort:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/',
