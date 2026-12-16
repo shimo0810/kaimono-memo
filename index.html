@@ -163,7 +163,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={lists:[],hist:[]};
 try{const r=localStorage.getItem('kmemo');if(r)S=JSON.parse(r)}catch(e){}
-S.stores=S.stores||[];S.notes=S.notes||[];S.budgets=S.budgets||{};S.favs=S.favs||[];S.diary=S.diary||[];S.lists.forEach(l=>{l.items=l.items.map(x=>typeof x=='string'?{n:x,q:1}:x)});
+S.stores=S.stores||[];S.notes=S.notes||[];S.budgets=S.budgets||{};S.favs=S.favs||[];S.diary=S.diary||[];S.fridge=S.fridge||[];S.lists.forEach(l=>{l.items=l.items.map(x=>typeof x=='string'?{n:x,q:1}:x)});
 const save=()=>{try{localStorage.setItem('kmemo',JSON.stringify(S))}catch(e){}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const yen=n=>(n<0?'-':'')+'¥'+Math.abs(Number(n)).toLocaleString('ja-JP');
@@ -263,8 +263,12 @@ function notesv(){const l=[...S.notes].sort((a,b)=>b.ts-a.ts);
  return head('メモ','menu','notes')+'<main>'+(l.length?l.map(n=>`<section class="card" data-a="nopen" data-i="${n.id}" style="cursor:pointer"><div class="sh"><span>${esc(noteTitle(n))}</span></div><div class="pv nclamp">${esc(n.body)}</div><div style="display:flex;justify-content:space-between;align-items:center"><span class="pp">${new Date(n.ts).toLocaleDateString('ja-JP')}</span><button class="dng" data-a="ndel" data-i="${n.id}" style="padding:4px 10px">削除</button></div></section>`).join(''):empty('メモはまだありません<br>右下の＋から書きましょう'))+'</main><button class="fab" data-a="nnew">＋</button>'}
 function notev(){const n=V.n;return head(n.id?'メモを編集':'メモを書く','nback','note')+`<main><div class="lbl">タイトル（空でもOK）</div><input class="in" data-k="nt" value="${esc(n.title)}" placeholder="タイトル"><div class="lbl">内容</div><textarea class="in" data-k="nb" rows="14" style="resize:none;line-height:1.6">${esc(n.body)}</textarea></main><div class="bar">${n.id?'<button class="dng" data-a="ndelcur">削除</button>':''}<button class="pri" data-a="nsave">保存</button></div>`}
 
+// ===== 冷蔵庫管理 =====
+function fridgev(){const f=V.fr||(V.fr={id:null,n:'',d:''}),l=[...S.fridge].sort((a,b)=>a.d.localeCompare(b.d));
+ return head('冷蔵庫管理','menu')+`<main><section class="card"><div class="lbl">商品名</div><input class="in" data-k="frn" value="${esc(f.n)}" placeholder="例：牛乳"><div class="lbl">賞味期限・消費期限</div><input class="in" type="date" data-k="frd" value="${esc(f.d)}" style="-webkit-appearance:none;appearance:none;min-height:44px;text-align:left"><div style="display:flex;gap:8px;margin-top:10px">${f.id?'<button data-a="frcancel">キャンセル</button>':''}<button class="pri" data-a="frsave" style="flex:1">${f.id?'更新':'登録'}</button></div></section>`+(l.length?l.map(x=>`<section class="card" style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(x.n)}</b><div class="pp">期限：${esc(x.d.replaceAll('-','/'))}</div></div><button data-a="fredit" data-i="${esc(x.id)}" style="padding:8px 12px">編集</button><button class="dng" data-a="frdel" data-i="${esc(x.id)}" style="padding:8px 12px">削除</button></section>`).join(''):'<p class="pp" style="text-align:center">まだ登録がありません</p>')+'</main>'}
+
 // ===== バックアップ =====
-const bkText=()=>JSON.stringify({app:'Kaimemo',v:1,exported:new Date().toISOString(),data:{lists:S.lists,hist:S.hist,stores:S.stores,notes:S.notes,budgets:S.budgets,favs:S.favs}});
+const bkText=()=>JSON.stringify({app:'Kaimemo',v:1,exported:new Date().toISOString(),data:{lists:S.lists,hist:S.hist,stores:S.stores,notes:S.notes,budgets:S.budgets,favs:S.favs,fridge:S.fridge}});
 function backupv(){return head('バックアップ','menu','backup')+`<main><section class="card"><h2>📤 データを書き出す</h2><p class="pp" style="margin:0 0 8px">買い物リスト${S.lists.length}件・履歴${S.hist.length}件・メモ${S.notes.length}件・日記${S.diary.length}件（写真つき）などを、1つのファイルにします。${S.lastBackup?'<br>前回の書き出し：'+esc(S.lastBackup):''}</p><button class="pri" data-a="bkexp" style="width:100%">ファイルに書き出す</button><button class="sec" data-a="bkcopy" style="width:100%;margin-top:8px">テキストをコピー</button><div class="pp" style="margin-top:6px">「ファイルに書き出す」を押すと、保存先（ファイル、iCloud Drive など）を選べます。${V.bk?'':'<br>（書き出しの準備中です…）'}</div></section>
 <section class="card"><h2>📥 データを読み込む</h2><p class="pp" style="margin:0 0 8px">書き出したファイルを選ぶと、今のデータが、そのファイルの内容に置き換わります。</p><button class="sec" data-a="bkpick" style="width:100%">ファイルを選ぶ</button><input type="file" id="bkf" accept=".json,.txt,application/json,text/plain" style="display:none"><div class="lbl">ファイルが選べないとき：書き出したテキストを貼り付け</div><textarea class="in" id="bkt" rows="3" style="resize:none" placeholder="ここに貼り付け"></textarea><button class="sec" data-a="bkpaste" style="width:100%;margin-top:8px">貼り付けた内容で読み込む</button></section>
 <section class="card"><h2>📱 機種変更のとき</h2><div style="font-size:14px;line-height:1.8">① 今のiPhoneで「ファイルに書き出す」を押し、iCloud Drive などに保存<br>② 新しいiPhoneで、同じアドレスを開いて「ホーム画面に追加」<br>③ このバックアップ画面の「ファイルを選ぶ」から、保存したファイルを選ぶ</div></section></main>`}
@@ -273,7 +277,7 @@ function dlFile(blob,name){const a=document.createElement('a');a.href=URL.create
 async function saveFile(blob,name,done){const f=new File([blob],name,{type:blob.type});const r=await shareFiles([f]);if(r==='cancel')return;if(r!==true)dlFile(blob,name);if(done)done()}
 function bkImport(t){let o;try{o=JSON.parse((t||'').trim())}catch(e){return toast('内容を読み取れませんでした')}
  const d=o&&o.app=='Kaimemo'&&o.data;if(!d||!Array.isArray(d.lists)||!Array.isArray(d.hist))return toast('Kaimemoのバックアップではありません');
- ask('今のデータをすべて消して、バックアップ（履歴'+d.hist.length+'件、リスト'+d.lists.length+'件、メモ'+(d.notes||[]).length+'件）に置き換えます。よろしいですか？',()=>{S.lists=d.lists;S.hist=d.hist;S.stores=d.stores||[];S.notes=d.notes||[];S.budgets=d.budgets||{};S.favs=d.favs||[];S.diary.forEach(e=>e.photos.forEach(pDel));S.diary=d.diary||[];Object.keys(d.photos||{}).forEach(id=>pPut(id,d.photos[id]));S.lists.forEach(l=>{l.items=l.items.map(x=>typeof x=='string'?{n:x,q:1}:x)});save();toast('読み込みました')})}
+ ask('今のデータをすべて消して、バックアップ（履歴'+d.hist.length+'件、リスト'+d.lists.length+'件、メモ'+(d.notes||[]).length+'件）に置き換えます。よろしいですか？',()=>{S.lists=d.lists;S.hist=d.hist;S.stores=d.stores||[];S.notes=d.notes||[];S.budgets=d.budgets||{};S.favs=d.favs||[];if(Array.isArray(d.fridge))S.fridge=d.fridge;S.diary.forEach(e=>e.photos.forEach(pDel));S.diary=d.diary||[];Object.keys(d.photos||{}).forEach(id=>pPut(id,d.photos[id]));S.lists.forEach(l=>{l.items=l.items.map(x=>typeof x=='string'?{n:x,q:1}:x)});save();toast('読み込みました')})}
 
 // ===== まとめレシートの画像・PDF =====
 const canPhoto=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'])],'a.png',{type:'image/png'})]}))}catch(e){return false}};
@@ -413,7 +417,7 @@ function diaryv(){const l=[...S.diary].sort((a,b)=>a.date<b.date?1:a.date>b.date
 function diarywv(){const w=V.dw;return head(w.id?'日記を編集':'日記を書く','dyback','diaryw')+`<main><div class="lbl">日付（今日まで）</div><input type="date" class="in" data-k="dd" max="${today()}" value="${w.date}"><div class="lbl">写真（最大3枚）</div><div class="dphs">${w.photos.map((p,i)=>`<div class="dph"><img ${p.data?`src="${p.data}"`:`data-pid="${p.id}"`} data-a="dzoom" alt=""><button class="x" data-a="dpx" data-i="${i}">✕</button></div>`).join('')}${w.photos.length<3?'<div class="dadd" data-a="dpick">＋</div>':''}</div><input type="file" accept="image/*" multiple id="dfi" style="display:none"><div class="lbl">コメント</div><textarea class="in" data-k="dc" rows="6" style="resize:none;line-height:1.6" placeholder="今日の料理のメモ">${esc(w.comment)}</textarea></main><div class="bar">${w.id?'<button class="dng" data-a="ddelcur">削除</button>':''}<button class="pri" data-a="dysave">保存</button></div>`}
 // ===== バックアップ（写真つき）=====
 async function prepBackup(){V.bk=null;const ids=[...new Set(S.diary.flatMap(e=>e.photos))],ph={};for(const id of ids){const d=await pGet(id);if(d)ph[id]=d}
- V.bk=JSON.stringify({app:'Kaimemo',v:2,exported:new Date().toISOString(),data:{lists:S.lists,hist:S.hist,stores:S.stores,notes:S.notes,budgets:S.budgets,favs:S.favs,diary:S.diary,photos:ph}});if(V.v=='backup')R()}
+ V.bk=JSON.stringify({app:'Kaimemo',v:2,exported:new Date().toISOString(),data:{lists:S.lists,hist:S.hist,stores:S.stores,notes:S.notes,budgets:S.budgets,favs:S.favs,fridge:S.fridge,diary:S.diary,photos:ph}});if(V.v=='backup')R()}
 
 // ===== AI買い物アドバイザー（端末の中だけで分析。データは外部に送りません）=====
 const CATS=[
@@ -1005,16 +1009,16 @@ const ocrBanner=b=>`<div class="aiw" style="background:color-mix(in srgb,var(--w
 function clrW(i){const r=V.b.rows[i];if(r&&r.w){r.w=null;const e=$('#rw'+i);if(e)e.classList.remove('warnrow')}}
 function clrF(k){if(V.b.flags&&V.b.flags[k]){V.b.flags[k]=false;const e=$(k=='store'?'#sflag':'#dflag');if(e)e.remove()}}
 function scanv(){const e=V.scan&&V.scan.err;return head('レシートの読み取り','scancancel')+`<main>${e?`<div class="card"><div class="aiw" style="background:color-mix(in srgb,var(--dg) 14%,transparent)">⚠️ ${esc(e)}</div><div class="btns" style="margin-top:8px"><button class="pri" data-a="scamera">📷 もう一度撮影</button><button class="sec" data-a="slib">写真から選ぶ</button></div></div>`:`<div class="card" style="text-align:center"><div style="font-size:40px">🧾</div><div id="scm" style="font-weight:700;margin:6px 0">画像を整えています…</div><div class="bg"><i id="scb" style="width:3%"></i></div><div class="pp" style="margin-top:8px">そのまま、お待ちください。初回は、時間がかかることがあります。</div><button class="dng" data-a="scancancel" style="margin-top:8px">やめる</button></div>`}</main>`}
-const drawer=()=>`<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">Kaimemo</h2>${[['home','🛒 買い物リスト'],['hist','🧾 レシート帳'],['stat','📊 統計'],['budget','💰 予算'],['advisor','🤖 AI買い物アドバイザー'],['rank','🏆 ランキング'],['tips','💡 豆知識'],['recipe','🍳 お助けレシピ'],['diary','📔 料理日記'],['notes','📝 メモ'],['calc','🧮 電卓'],['stores','🏬 店舗登録'],['backup','💾 バックアップ']].map(x=>`<button data-a="go" data-i="${x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
+const drawer=()=>`<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">Kaimemo</h2>${[['home','🛒 買い物リスト'],['hist','🧾 レシート帳'],['stat','📊 統計'],['budget','💰 予算'],['advisor','🤖 AI買い物アドバイザー'],['rank','🏆 ランキング'],['tips','💡 豆知識'],['recipe','🍳 お助けレシピ'],['diary','📔 料理日記'],['fridge','🧊 冷蔵庫管理'],['notes','📝 メモ'],['calc','🧮 電卓'],['stores','🏬 店舗登録'],['backup','💾 バックアップ']].map(x=>`<button data-a="go" data-i="${x[0]}">${x[1]}</button>`).join('')}</nav></div>`;
 const modal=()=>`<div class="ov"><div class="dl"><p style="margin:0">${V.modal.msg}</p><div class="btns" style="flex-wrap:wrap"><button data-a="mno">キャンセル</button>${V.modal.x?`<button class="sec" data-a="mx">${V.modal.x.label}</button>`:''}<button class="pri" data-a="myes">${V.modal.ok||'OK'}</button></div></div></div>`;
 
-function R(){const f={home,draft,buy,hist,stat,rank,sumv,stores:storesv,budget:budgetv,tips:tipsv,notes:notesv,note:notev,backup:backupv,recipe:recipev,rdetail:rdetailv,scan:scanv,histdel:histdelv,rexp:rexpv,calc:calcv,diary:diaryv,diaryw:diarywv,advisor:advisorv}[V.v];$('#root').innerHTML=f()+(V.menu?drawer():'')+(V.modal?modal():'');if(lastV!==V.v){window.scrollTo(0,0);lastV=V.v}hydrate()}
+function R(){const f={home,draft,buy,hist,stat,rank,sumv,stores:storesv,budget:budgetv,tips:tipsv,notes:notesv,note:notev,backup:backupv,recipe:recipev,rdetail:rdetailv,scan:scanv,histdel:histdelv,rexp:rexpv,calc:calcv,fridge:fridgev,diary:diaryv,diaryw:diarywv,advisor:advisorv}[V.v];$('#root').innerHTML=f()+(V.menu?drawer():'')+(V.modal?modal():'');if(lastV!==V.v){window.scrollTo(0,0);lastV=V.v}hydrate()}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
 const ask=(msg,fn)=>{V.modal={msg,fn};R()};
 const askX=(msg,fn,ok,xl,xf)=>{V.modal={msg,fn,ok,x:{label:xl,fn:xf}};R()};
 
 const A={
- menu(){V.menu=true;R()},close(){V.menu=false;R()},go(i){V.v=i;V.menu=false;if(i=='budget')V.bm=null;if(i=='backup')prepBackup();R()},
+ menu(){V.menu=true;R()},close(){V.menu=false;R()},go(i){V.v=i;V.menu=false;if(i=='budget')V.bm=null;if(i=='backup')prepBackup();if(i=='fridge')V.fr=null;R()},
  mno(){V.modal=null;R()},myes(){const f=V.modal.fn;V.modal=null;f();R()},
  mx(){const f=V.modal.x.fn;V.modal=null;f();R()},
  new(){V.d={id:null,store:'',memo:'',tax:'in',qty:['1','1','1','1','1'],unit:['個','個','個','個','個'],rows:['','','','','']};V.v='draft';R()},
@@ -1057,7 +1061,11 @@ const A={
  bmgo(i){V.bm=i;R();window.scrollTo(0,0)},
  bgsave(){const v=$('#bgi').value.replace(/\D/g,'');if(v==='')delete S.budgets[ym()];else S.budgets[ym()]=+v;save();R();toast('予算を保存しました')},
  nnew(){V.n={id:null,title:'',body:'',t0:'',b0:''};V.v='note';R()},
- nopen(i){const n=S.notes.find(x=>x.id==i);V.n={id:n.id,title:n.title,body:n.body,t0:n.title,b0:n.body};V.v='note';R()},
+ frsave(){const f=V.fr,n=f.n.trim();if(!n)return toast('商品名を入力してください');if(!f.d)return toast('期限を入力してください');const x=S.fridge.find(y=>y.id==f.id);if(x){x.n=n;x.d=f.d}else S.fridge.push({id:uid(),n,d:f.d});save();V.fr=null;R()},
+  fredit(i){const x=S.fridge.find(y=>y.id==i);V.fr={id:x.id,n:x.n,d:x.d};R();window.scrollTo(0,0)},
+  frcancel(){V.fr=null;R()},
+  frdel(i){ask('この商品を削除しますか？',()=>{S.fridge=S.fridge.filter(x=>x.id!=i);if(V.fr&&V.fr.id==i)V.fr=null;save()})},
+  nopen(i){const n=S.notes.find(x=>x.id==i);V.n={id:n.id,title:n.title,body:n.body,t0:n.title,b0:n.body};V.v='note';R()},
  ndel(i){ask('このメモを削除しますか？',()=>{S.notes=S.notes.filter(x=>x.id!=i);save()})},
  ndelcur(){ask('このメモを削除しますか？',()=>{S.notes=S.notes.filter(x=>x.id!=V.n.id);save();V.n=null;V.v='notes'})},
  nsave(){const n=V.n;if(!n.title.trim()&&!n.body.trim())return toast('内容を入力してください');if(n.id){const x=S.notes.find(y=>y.id==n.id);x.title=n.title;x.body=n.body;x.ts=Date.now()}else S.notes.push({id:uid(),title:n.title,body:n.body,ts:Date.now()});save();V.n=null;V.v='notes';R();toast('保存しました')},
@@ -1137,7 +1145,9 @@ document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k,i=t.dataset
  else if(k=='rq'){V.rq=t.value}
  else if(k=='rn'){let v=t.value.replace(/\D/g,'').slice(0,2);if(+v>10)v='10';if(v==='0')v='';t.value=v;V.rn=v;if(V.v=='rdetail'){const r=RC(V.rid);$('#rbody').innerHTML=rbody(r,rpeople(r))}}
  else if(k=='bgi'){t.value=t.value.replace(/\D/g,'').slice(0,9)}
- else if(k=='nt'){V.n.title=t.value}
+ else if(k=='frn'){V.fr.n=t.value}
+  else if(k=='frd'){V.fr.d=t.value}
+  else if(k=='nt'){V.n.title=t.value}
  else if(k=='nb'){V.n.body=t.value}
  else if(k=='dq'){let v=t.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,3);t.value=v;V.d.qty[i]=v}
  else if(k=='du'){V.d.unit[i]=t.value}
