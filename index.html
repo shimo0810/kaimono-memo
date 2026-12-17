@@ -1032,7 +1032,7 @@ const A={
  dback(){ask('入力内容をすべてクリアして戻ります。よろしいですか？',()=>{V.d=null;V.v='home'})},
  dadd(){V.d.rows.push('');V.d.qty.push('1');V.d.unit.push('個');R()},
  drow(i){V.d.rows.splice(i,1);V.d.qty.splice(i,1);V.d.unit.splice(i,1);if(!V.d.rows.length){V.d.rows=[''];V.d.qty=['1'];V.d.unit=['個']}R()},
- dclr(){ask('全体をクリアしますか？',()=>{V.d.store='';V.d.memo='';V.d.rows=['','','','',''];V.d.qty=['1','1','1','1','1'];V.d.unit=['個','個','個','個','個']})},
+ dclr(){const id=V.d.id;if(id)return ask('編集前の状態に戻しますか？',()=>A.edit(id));ask('全体をクリアしますか？',()=>{V.d.store='';V.d.memo='';V.d.rows=['','','','',''];V.d.qty=['1','1','1','1','1'];V.d.unit=['個','個','個','個','個']})},
  chip(i,t){const n=t.dataset.n,r=V.d.rows;if(r.length&&!r[r.length-1].trim())r[r.length-1]=n;else{r.push(n);V.d.qty.push('1');V.d.unit.push('個')}R()},
  dsave(){const store=V.d.store.trim(),items=V.d.rows.map((s,i)=>({n:s.trim(),q:V.d.qty[i],u:V.d.unit[i]||'個'})).filter(x=>x.n);
   if(!store)return toast('店舗を入力してください');if(!items.length)return toast('商品を入力してください');if(items.some(x=>String(x.q).trim()===''))return toast('数量が未入力の商品があります');items.forEach(x=>x.q=+x.q);
