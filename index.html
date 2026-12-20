@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Kaimemo</title>
+<!-- セキュリティ設定：参照元のURLを送らない／<base>・フォーム送信・フレームを禁止（このアプリは使っていません） -->
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="claude:search" content="iPhone向けの買い物メモアプリ。買う予定の商品を店舗ごとに登録し、購入時に価格とチェックを入力して履歴を残します。支出グラフ、店舗や商品のランキングがあります。家計簿や買い物リストアプリに近い個人用ツールです。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1587,6 +1590,14 @@ html[data-small] .drw {
      次の行は、必ず左端から書き始めてください（先頭に空白を入れると、画面にもその空白が入ります）。
    - 「」の直後に空白や文字を足さないでください（行の続きとして認識されなくなります）。
 
+   【安全のための決まり（画面を直すときに必ず守る）】
+   - 入力・取り込みされる文字（店名・品名・メモ・単位・日付・ID など）を HTML に入れるときは、
+     必ず esc() を通す。例: ${esc(h.store)}
+   - HTML の属性の値の中（data-i="…" や value="…" など）は escv() を通す。例: data-i="${escv(h.id)}"
+   - esc / escv を通していない文字を HTML に入れると、取り込んだデータ経由で画面が乗っ取られるおそれがある。
+   - バックアップの読み込みは cleanBackupData() で形を検査している。保存する項目を増やしたら、
+     この検査（cvHist / cvList など）にも、同じ項目を追加する。
+
    【並び順】
     1. 基本の道具（$ と esc）
     2. 保存データ S・テーマ・文字サイズ・保存
@@ -1637,6 +1648,12 @@ html[data-small] .drw {
 const $ = (s) => document.querySelector(s);
 const esc = (s) =>
   String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+// escv：属性の値用。esc と同じ変換だが、undefined / null も ${} と同じく文字として出す（出力を変えないため）
+const escv = (s) =>
+  String(s).replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
@@ -1952,8 +1969,8 @@ const chipsHtml = () => {
 };
 
 const head = (t, l, h) =>
-  `<header><button class="ic" data-a="${l == 'menu' ? 'menu' : l}">${l == 'menu' ? '☰' : '‹'}</button><h1>${t}</h1>${
-    h ? `<span class="hlk" data-a="help" data-i="${h}">使い方</span>` : ''
+  `<header><button class="ic" data-a="${escv(l == 'menu' ? 'menu' : l)}">${l == 'menu' ? '☰' : '‹'}</button><h1>${t}</h1>${
+    h ? `<span class="hlk" data-a="help" data-i="${escv(h)}">使い方</span>` : ''
   }</header>`;
 const empty = (m) => `<div class="empty">🛍️<br>${m}</div>`;
 
@@ -1968,14 +1985,14 @@ function settingsv() {
 <div style="display:grid;gap:10px;margin-top:12px">${THEMES.map((p) => {
       const c = dk ? p.d : p.l,
         on = p.id == cur;
-      return `<button data-a="theme" data-i="${p.id}" \
+      return `<button data-a="theme" data-i="${escv(p.id)}" \
 style="display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:12px \
 14px;border-radius:18px;background:var(--card);color:var(--tx);box-shadow:inset 0 0 0 ${on ? 2 : 1.5}px ${
         on ? 'var(--ac)' : 'var(--ln)'
       }"><span style="display:flex;flex:none">${[c.ink, c.g2, c.ac2]
         .map(
           (x, i) =>
-            `<i style="width:22px;height:22px;border-radius:50%;background:${x};margin-left:${i ? -7 : 0}px;box-shadow:0 \
+            `<i style="width:22px;height:22px;border-radius:50%;background:${escv(x)};margin-left:${i ? -7 : 0}px;box-shadow:0 \
 0 0 2px var(--card)"></i>`
         )
         .join('')}</span><span style="flex:1;text-align:left;font-weight:700">${p.n}</span>${
@@ -2040,7 +2057,7 @@ style="display:flex;align-items:center;gap:12px;justify-content:flex-start;paddi
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${g[2]
             .map(
               (o) =>
-                `<button data-a="setv" data-i="${g[1]}:${o[0]}" style="padding:10px 16px;${
+                `<button data-a="setv" data-i="${escv(g[1])}:${escv(o[0])}" style="padding:10px 16px;${
                   o[0] == g[3]
                     ? 'background:var(--ink);color:#fff'
                     : 'background:var(--ac2);color:var(--tx)'
@@ -2064,7 +2081,7 @@ function listText(l) {
   ].join('\n');
 }
 function parseList(t) {
-  const L = String(t).split(/\r?\n/),
+  const L = String(t).slice(0, 200000).split(/\r?\n/),
     h = L.findIndex((x) => x.includes('Kaimemo 買い物リスト'));
   if (h < 0) return null;
   let store = '',
@@ -2081,10 +2098,10 @@ function parseList(t) {
     else if ((m = x.match(/^メモ[：:](.*)$/))) memo = [m[1]];
     else if (x[0] === '・') {
       m = x
-        .slice(1)
+        .slice(1, 301)
         .match(/^(.*?)(?:\s*×\s*(\d{1,3})\s*(個|本|枚|冊|袋|箱|組|パック|g|kg|mL|L))?$/);
       const n = m[1].trim();
-      if (n) items.push({ n, q: String(+m[2] || 1), u: m[3] || '個' });
+      if (n && items.length < 500) items.push({ n, q: String(+m[2] || 1), u: m[3] || '個' });
     }
   }
   return items.length
@@ -2118,16 +2135,16 @@ solid #8886;border-radius:10px;padding:8px"></textarea><div class="btns">\
                     esc(x.n) +
                     ((x.q || 1) == 1 && (x.u || '個') == '個'
                       ? ''
-                      : '（' + (x.q || 1) + (x.u || '個') + '）')
+                      : '（' + esc(x.q || 1) + esc(x.u || '個') + '）')
                 )
                 .join('・')}</div>${
                 l.src ? `<div class="rsrc">🍳 お助けレシピ「${esc(l.src)}」から登録</div>` : ''
               }${
                 l.memo ? `<div class="memo">📝 ${esc(l.memo)}</div>` : ''
-              }<div class="btns"><button class="sec" data-a="edit" data-i="${l.id}">編集</button>\
-<button class="pri" data-a="buy" data-i="${l.id}">購入\
-</button><button class="dng" data-a="del" data-i="${l.id}">削除\
-</button><button class="sec" data-a="lshare" data-i="${l.id}">共有\
+              }<div class="btns"><button class="sec" data-a="edit" data-i="${escv(l.id)}">編集</button>\
+<button class="pri" data-a="buy" data-i="${escv(l.id)}">購入\
+</button><button class="dng" data-a="del" data-i="${escv(l.id)}">削除\
+</button><button class="sec" data-a="lshare" data-i="${escv(l.id)}">共有\
 </button></div></section>`
           )
           .join('')
@@ -2148,7 +2165,7 @@ placeholder="購入予定の店舗"><div id="sdd" class="dd"></div><datalist id=
 <div class="lbl">買うもの（候補から選ぶか手入力）</div><div class="rows">${d.rows
       .map(
         (n, i) =>
-          `<div class="row"><div class="nm"><input class="in" data-k="dn" data-i="${i}" list="itl" value="${esc(n)}" \
+          `<div class="row"><div class="nm"><input class="in" data-k="dn" data-i="${escv(i)}" list="itl" value="${esc(n)}" \
 placeholder="商品名">${qrow(
             'dq',
             'du',
@@ -2156,7 +2173,7 @@ placeholder="商品名">${qrow(
             d.qty[i],
             d.unit[i],
             ''
-          )}</div><button class="x" data-a="drow" data-i="${i}">✕</button></div>`
+          )}</div><button class="x" data-a="drow" data-i="${escv(i)}">✕</button></div>`
       )
       .join(
         ''
@@ -2202,7 +2219,7 @@ placeholder="店舗名"><div id="sdd" class="dd"></div>${
           }${
             b.hid || b.ocr
               ? `<div class="lbl">日付</div><input type="date" class="in" data-k="bd" min="${dateAgo(24)}" \
-value="${b.date}">${
+value="${escv(b.date)}">${
                   b.ocr && b.flags && b.flags.date
                     ? '<div class="chk2" id="dflag">⚠ 要確認：日付を確かめてください。</div>'
                     : ''
@@ -2223,7 +2240,7 @@ value="${b.date}">${
 g・kg・mL・Lのときは、全体の値段を入れます</div>${b.rows
       .map(
         (r, i) =>
-          `<div class="row${r.w ? ' warnrow' : ''}" id="rw${i}"><div class="nm">${
+          `<div class="row${r.w ? ' warnrow' : ''}" id="rw${escv(i)}"><div class="nm">${
             r.w
               ? `<div class="chk">要確認：${esc(r.w)}${
                   r.pc && r.pc.length
@@ -2231,7 +2248,7 @@ g・kg・mL・Lのときは、全体の値段を入れます</div>${b.rows
                       r.pc
                         .map(
                           (v) =>
-                            `<button class="chip" data-a="pickp" data-i="${i}" data-p="${v}" ${r.n.trim() ? '' : 'd\
+                            `<button class="chip" data-a="pickp" data-i="${escv(i)}" data-p="${escv(v)}" ${r.n.trim() ? '' : 'd\
 isabled'}>${yen(v)}</button>`
                         )
                         .join(' ')
@@ -2240,13 +2257,13 @@ isabled'}>${yen(v)}</button>`
               : ''
           }${
             r.add
-              ? `<input class="in" data-k="bn" data-i="${i}" list="itl" value="${esc(r.n)}" \
+              ? `<input class="in" data-k="bn" data-i="${escv(i)}" list="itl" value="${esc(r.n)}" \
 placeholder="商品名">`
               : `<div class="nt">${esc(r.n)}</div>`
           }${
             r.no
               ? `<div class="pp">読み取り「${esc(r.no)}」を、前の商品名に合わせました <button class="chip" \
-data-a="pickn" data-rv="1" data-i="${i}" \
+data-a="pickn" data-rv="1" data-i="${escv(i)}" \
 data-n="${esc(r.no)}">元に戻す\
 </button></div>`
               : ''
@@ -2255,7 +2272,7 @@ data-n="${esc(r.no)}">元に戻す\
               ? `<div class="pp">商品名の候補：${r.nc
                   .map(
                     (n) =>
-                      `<button class="chip" data-a="pickn" data-i="${i}" data-n="${esc(n)}">${esc(n)}</button>`
+                      `<button class="chip" data-a="pickn" data-i="${escv(i)}" data-n="${esc(n)}">${esc(n)}</button>`
                   )
                   .join(' ')}</div>`
               : ''
@@ -2265,15 +2282,15 @@ data-n="${esc(r.no)}">元に戻す\
             i,
             r.q,
             r.u,
-            `<span class="pp" id="lt${i}">${ltxt(r)}</span>`
-          )}</div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${i}" value="${r.p}" \
+            `<span class="pp" id="lt${escv(i)}">${ltxt(r)}</span>`
+          )}</div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${escv(i)}" value="${escv(r.p)}" \
 placeholder="¥" ${r.n.trim() ? '' : 'd\
 isabled'}>\
-<input type="checkbox" class="ck" id="bk${i}" \
-data-k="bc" data-i="${i}" ${r.c ? 'c\
+<input type="checkbox" class="ck" id="bk${escv(i)}" \
+data-k="bc" data-i="${escv(i)}" ${r.c ? 'c\
 hecked' : ''} ${r.n.trim() ? '' : 'd\
 isabled'}>\
-<button class="x" data-a="brow" data-i="${i}">✕\
+<button class="x" data-a="brow" data-i="${escv(i)}">✕\
 </button></div>`
       )
       .join(
@@ -2286,7 +2303,7 @@ isabled'}>\
         : ''
     }</main><div class="bar bb"><div class="b1"><span class="sum">合計</span>\
 <input id="tt" class="in" inputmode="numeric" data-k="bt" value="${
-      V.b.tot == null ? buyTotal() : V.b.tot
+      escv(V.b.tot == null ? buyTotal() : V.b.tot)
     }" style="font-size:20px;font-weight:500;width:104px;padding:4px 8px">\
 <span class="sum" style="margin-left:6px">支払い</span>\
 <select class="in" data-k="bp" style="flex:1;padding:6px 8px;font-size:15px">${PAYS.map(
@@ -2308,7 +2325,7 @@ function hist() {
       ? hs
           .map(
             (h) =>
-              `<details class="card" data-dk="${h.id}"${V.hs ? ' open' : ''}><summary><div><b>${h.date}</b>\
+              `<details class="card" data-dk="${escv(h.id)}"${V.hs ? ' open' : ''}><summary><div><b>${escv(h.date)}</b>\
 <br>${esc(h.store)}</div>\
 <div class="tot">${yen(sum(h.items))}<small style="display:block;font-size:12px;color:var(--sub);font-weight:400">${h.tax == 'e\
 x' ? '税\
@@ -2320,9 +2337,9 @@ x' ? '税\
                   ? '<small class="warn">※未入力あり</small>'
                   : ''
               }</div></summary>${rcHtml(h, V.hs)}<div class="btns" style="margin-top:8px">\
-<button class="sec" data-a="hexp" data-i="${h.id}">保存・共有\
-</button><button class="sec" data-a="hedit" data-i="${h.id}">この履歴を修正\
-</button><button class="dng" data-a="hdel" data-i="${h.id}">削除\
+<button class="sec" data-a="hexp" data-i="${escv(h.id)}">保存・共有\
+</button><button class="sec" data-a="hedit" data-i="${escv(h.id)}">この履歴を修正\
+</button><button class="dng" data-a="hdel" data-i="${escv(h.id)}">削除\
 </button></div></details>`
           )
           .join('')
@@ -2369,7 +2386,7 @@ function stat() {
         ? `<section class="card">${keys
             .map(
               (k) =>
-                `<div class="br" data-a="rec" data-i="${k}" style="cursor:pointer"><div><span>${lab(k)}</span>\
+                `<div class="br" data-a="rec" data-i="${escv(k)}" style="cursor:pointer"><div><span>${lab(k)}</span>\
 <b>${yen(map[k])} \
 ›</b></div><div class="bg"><i style="width:${Math.max(
                   2,
@@ -2500,13 +2517,13 @@ function sumv() {
     miss = l.some((h) => h.items.some((x) => x.price == null));
   const ln = '<div class="rl"></div>',
     row = (a, b, c) =>
-      `<div class="ri${c || ''}"><span class="rn">${a}</span><span class="rp">${b}</span></div>`;
+      `<div class="ri${escv(c || '')}"><span class="rn">${a}</span><span class="rp">${b}</span></div>`;
   return (
     head('まとめレシート', 'sback', 'sum') +
-    `<main><div class="rc" style="margin-top:6px"><div class="rt">Kaimemo</div><div class="rd">まとめレシート ${sumLabel()}</div>${ln}${l
+    `<main><div class="rc" style="margin-top:6px"><div class="rt">Kaimemo</div><div class="rd">まとめレシート ${esc(sumLabel())}</div>${ln}${l
       .map((h) =>
         row(
-          (V.s.m == 'range' ? h.date.replace(/-/g, '/') : h.date.slice(5).replace('-', '/')) +
+          esc(V.s.m == 'range' ? h.date.replace(/-/g, '/') : h.date.slice(5).replace('-', '/')) +
             ' ' +
             esc(h.store) +
             (h.tax == 'ex' ? '（税抜）' : ''),
@@ -2568,11 +2585,11 @@ function storesv() {
       .map(
         (s, i) =>
           `<div class="rk"><span class="nm">★ ${esc(s)}</span><span style="display:flex;flex:none">\
-<button class="x" data-a="stup" data-i="${i}" ${
+<button class="x" data-a="stup" data-i="${escv(i)}" ${
             i == 0 ? 'disabled style="opacity:.25"' : ''
-          }>↑</button><button class="x" data-a="stdn" data-i="${i}" ${
+          }>↑</button><button class="x" data-a="stdn" data-i="${escv(i)}" ${
             i == reg.length - 1 ? 'disabled style="opacity:.25"' : ''
-          }>↓</button><button class="x" data-a="stdel" data-i="${i}">✕</button></span></div>`
+          }>↓</button><button class="x" data-a="stdel" data-i="${escv(i)}">✕</button></span></div>`
       )
       .join('')}</section>${
       more.length
@@ -3278,7 +3295,7 @@ const tabsHtml = () =>
   ]
     .map(
       (t) =>
-        `<button class="${V.mode == t[0] ? 'on' : ''}" data-a="mode" data-i="${t[0]}">${t[1]}</button>`
+        `<button class="${V.mode == t[0] ? 'on' : ''}" data-a="mode" data-i="${escv(t[0])}">${t[1]}</button>`
     )
     .join('');
 function rinfo() {
@@ -3295,8 +3312,8 @@ function statRange() {
     head('統計', 'menu', 'stat') +
     `<main><div class="tabs">${tabsHtml()}</div><section class="card">\
 <div class="lbl" style="margin-top:0">はじめの日</div>\
-<input type="date" class="in" data-k="rf" value="${r.from}"><div class="lbl">おわりの日</div>\
-<input type="date" class="in" data-k="rt" value="${r.to}">\
+<input type="date" class="in" data-k="rf" value="${escv(r.from)}"><div class="lbl">おわりの日</div>\
+<input type="date" class="in" data-k="rt" value="${escv(r.to)}">\
 <div id="rinfo" class="pp" style="margin:10px 0">${rinfo()}</div>\
 <button class="pri" data-a="rrec" style="width:100%">まとめレシートを見る</button></section>\
 <div id="pb">${payBreak(rangeList(), 'この期間')}</div></main>`
@@ -3305,16 +3322,16 @@ function statRange() {
 const ltxt = (r) =>
   r.p !== '' && CNT.includes(r.u || '個') && (+r.q || 0) > 1 ? '小計 ' + yen(r.p * r.q) : '';
 const qrow = (kq, ku, i, q, u, x) =>
-  `<div class="qrow"><input class="in qn" inputmode="numeric" maxlength="3" data-k="${kq}" data-i="${i}" \
+  `<div class="qrow"><input class="in qn" inputmode="numeric" maxlength="3" data-k="${escv(kq)}" data-i="${escv(i)}" \
 value="${esc(q)}" \
-placeholder="数量"><select class="in qu" data-k="${ku}" \
-data-i="${i}">${UNITS.map(
+placeholder="数量"><select class="in qu" data-k="${escv(ku)}" \
+data-i="${escv(i)}">${UNITS.map(
     (o) => `<option${o == (u || '個') ? ' selected' : ''}>${o}</option>`
   ).join('')}</select>${x || ''}</div>`;
 const PAYS = ['PayPay', '現金', 'カード', 'はぴコイン', 'ポイント', 'その他'];
 const payHtml = (c) =>
   `<div class="lbl">支払い方法</div><div class="chips">${PAYS.map(
-    (p) => `<button class="chip${c == p ? ' pon' : ''}" data-a="pay" data-i="${p}">${p}</button>`
+    (p) => `<button class="chip${c == p ? ' pon' : ''}" data-a="pay" data-i="${escv(p)}">${p}</button>`
   ).join('')}</div>`;
 const rangeList = () => {
   const r = V.r;
@@ -3327,7 +3344,7 @@ const taxSel = (c) =>
   ]
     .map(
       (t) =>
-        `<button class="${c == t[0] ? 'on' : ''}" data-a="tax" data-i="${t[0]}">${t[1]}</button>`
+        `<button class="${c == t[0] ? 'on' : ''}" data-a="tax" data-i="${escv(t[0])}">${t[1]}</button>`
     )
     .join('')}</div>`;
 // ===== 予算 =====
@@ -3393,7 +3410,7 @@ ${over ? `<div class="over">⚠ 予算を ${yen(-rest)} オーバーしていま
 ${
   m == cur
     ? `<section class="card"><h2>今月の予算を設定</h2><div style="display:flex;gap:8px">\
-<input id="bgi" class="in" inputmode="numeric" data-k="bgi" placeholder="予算額（円）" value="${bud == null ? '' : bud}">\
+<input id="bgi" class="in" inputmode="numeric" data-k="bgi" placeholder="予算額（円）" value="${escv(bud == null ? '' : bud)}">\
 <button class="pri" data-a="bgsave" style="flex:none">保存</button></div>\
 <div class="pp" style="margin-top:6px">今月のぶんは、何度でも変更できます。空にして保存すると、\
 未設定に戻ります。</div></section>`
@@ -3405,7 +3422,7 @@ ${
         const b = S.budgets[x],
           s = monthSpent(x),
           r = b == null ? null : b - s;
-        return `<div class="rk" data-a="bmgo" data-i="${x}" style="cursor:pointer"><span class="nm">${mLab(x)}${x == m ? ' \
+        return `<div class="rk" data-a="bmgo" data-i="${escv(x)}" style="cursor:pointer"><span class="nm">${mLab(x)}${x == m ? ' \
 ◀' : ''}</span>\
 <span style="text-align:right;font-size:13px">使用 ${yen(s)}<br>\
 <span style="color:${
@@ -3666,14 +3683,14 @@ function notesv() {
       ? l
           .map(
             (n) =>
-              `<section class="card" data-a="nopen" data-i="${n.id}" style="cursor:pointer"><div class="sh">\
+              `<section class="card" data-a="nopen" data-i="${escv(n.id)}" style="cursor:pointer"><div class="sh">\
 <span>${esc(noteTitle(n))}</span>\
 </div><div class="pv nclamp">${esc(n.body)}</div>\
 <div style="display:flex;justify-content:space-between;align-items:center"><span class="pp">${new Date(
                 n.ts
               ).toLocaleDateString(
                 'ja-JP'
-              )}</span><button class="dng" data-a="ndel" data-i="${n.id}" style="padding:4px 10px">削除\
+              )}</span><button class="dng" data-a="ndel" data-i="${escv(n.id)}" style="padding:4px 10px">削除\
 </button></div></section>`
           )
           .join('')
@@ -3811,6 +3828,7 @@ function cleanOcrMap(m) {
   Object.keys(m)
     .slice(-600)
     .forEach((k) => {
+      if (BAD_KEYS.includes(k)) return;
       const e = m[k];
       if (
         Array.isArray(e) &&
@@ -3823,6 +3841,164 @@ function cleanOcrMap(m) {
     });
   return r;
 }
+// ----- 読み込むデータの検査 -----
+// 形のおかしいデータ（別のアプリのデータ・壊れたデータ・細工されたデータ）だけを取り除く。
+// Kaimemo が書き出した正常なデータは、1文字も変わらずに通る。
+const SAFE_ID = /^[A-Za-z0-9_.:-]{1,64}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PHOTO_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
+const isObj = (v) => v !== null && typeof v == 'object' && !Array.isArray(v);
+const isPrim = (v) =>
+  v === null || typeof v == 'string' || typeof v == 'number' || typeof v == 'boolean';
+const okNum = (v) => typeof v == 'number' && isFinite(v);
+const numLike = (v) =>
+  okNum(v) ? v : typeof v == 'string' && /^-?\d{1,12}(\.\d+)?$/.test(v) ? Number(v) : undefined;
+const cvId = (v) => (okNum(v) || (typeof v == 'string' && SAFE_ID.test(v)) ? v : uid());
+const cvStr = (v) => (typeof v == 'string' ? v : undefined);
+const cvNum = (v) => (okNum(v) ? v : undefined);
+const cvBool = (v) => (typeof v == 'boolean' ? v : undefined);
+const cvTax = (v) => (v == 'ex' ? 'ex' : 'in');
+const cvStrs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x == 'string') : []);
+// 既知の項目は fix で整え、それ以外は「文字・数・真偽・null」のものだけ残す（項目の順番は元のまま）
+function cleanRec(o, fix) {
+  const r = {};
+  Object.keys(o).forEach((k) => {
+    if (BAD_KEYS.includes(k)) return;
+    if (Object.prototype.hasOwnProperty.call(fix, k)) {
+      const v = fix[k](o[k]);
+      if (v !== undefined) r[k] = v;
+    } else if (isPrim(o[k])) r[k] = o[k];
+  });
+  return r;
+}
+const cvHItem = (x) => {
+  if (!isObj(x)) return null;
+  const r = cleanRec(x, {
+    name: cvStr,
+    price: (v) => (v === null ? v : (numLike(v) ?? null)),
+    qty: (v) => numLike(v) ?? 1,
+    unit: cvStr,
+    checked: cvBool,
+    adj: cvBool
+  });
+  if (typeof r.name != 'string') return null;
+  return r;
+};
+const cvHist = (h) => {
+  if (!isObj(h) || !Array.isArray(h.items) || typeof h.date != 'string' || !DATE_RE.test(h.date))
+    return null;
+  const r = cleanRec(h, {
+    id: cvId,
+    date: (v) => v,
+    store: cvStr,
+    memo: cvStr,
+    tax: cvTax,
+    pay: cvStr,
+    items: (a) => a.map(cvHItem).filter((x) => x !== null)
+  });
+  if (!('id' in r)) r.id = uid();
+  if (typeof r.store != 'string') r.store = '';
+  return r;
+};
+const cvLItem = (x) => {
+  if (typeof x == 'string') return x;
+  if (!isObj(x) || typeof x.n != 'string') return null;
+  return cleanRec(x, {
+    n: (v) => v,
+    q: (v) => (okNum(v) || (typeof v == 'string' && /^\d{1,4}$/.test(v)) ? v : 1),
+    u: cvStr,
+    checked: cvBool
+  });
+};
+const cvList = (l) => {
+  if (!isObj(l) || !Array.isArray(l.items)) return null;
+  const r = cleanRec(l, {
+    id: cvId,
+    store: cvStr,
+    memo: cvStr,
+    tax: cvTax,
+    src: cvStr,
+    items: (a) => a.map(cvLItem).filter((x) => x !== null)
+  });
+  if (!('id' in r)) r.id = uid();
+  if (typeof r.store != 'string') r.store = '未定';
+  return r;
+};
+const cvNote = (n) => {
+  if (!isObj(n)) return null;
+  const r = cleanRec(n, { id: cvId, title: cvStr, body: cvStr, ts: cvNum });
+  if (!('id' in r)) r.id = uid();
+  if (typeof r.title != 'string') r.title = '';
+  if (typeof r.body != 'string') r.body = '';
+  return r;
+};
+const cvFridge = (f) => {
+  if (!isObj(f) || typeof f.n != 'string' || typeof f.d != 'string' || !DATE_RE.test(f.d))
+    return null;
+  const r = cleanRec(f, { id: cvId, n: (v) => v, d: (v) => v });
+  if (!('id' in r)) r.id = uid();
+  return r;
+};
+const cvDiary = (e) => {
+  if (!isObj(e) || typeof e.date != 'string' || !DATE_RE.test(e.date)) return null;
+  const r = cleanRec(e, {
+    id: cvId,
+    date: (v) => v,
+    comment: cvStr,
+    ts: cvNum,
+    photos: (a) => (Array.isArray(a) ? a.filter((p) => typeof p == 'string' && SAFE_ID.test(p)) : [])
+  });
+  if (!('id' in r)) r.id = uid();
+  if (!Array.isArray(r.photos)) r.photos = [];
+  if (typeof r.comment != 'string') r.comment = '';
+  return r;
+};
+const cvBudgets = (b) => {
+  const r = {};
+  if (isObj(b))
+    Object.keys(b).forEach((k) => {
+      if (!BAD_KEYS.includes(k) && /^[A-Za-z0-9_-]{1,20}$/.test(k) && (b[k] === null || okNum(b[k])))
+        r[k] = b[k];
+    });
+  return r;
+};
+const cvPhotos = (p) => {
+  const r = {};
+  if (isObj(p))
+    Object.keys(p).forEach((id) => {
+      if (
+        SAFE_ID.test(id) &&
+        !BAD_KEYS.includes(id) &&
+        typeof p[id] == 'string' &&
+        p[id].length <= 20000000 &&
+        PHOTO_RE.test(p[id])
+      )
+        r[id] = p[id];
+    });
+  return r;
+};
+function cleanBackupData(d) {
+  const st = { dropped: 0 };
+  const run = (a, fn) =>
+    a.map(fn).filter((x) => {
+      if (x === null) st.dropped++;
+      return x !== null;
+    });
+  const out = {
+    lists: run(d.lists, cvList),
+    hist: run(d.hist, cvHist),
+    stores: cvStrs(d.stores),
+    notes: Array.isArray(d.notes) ? run(d.notes, cvNote) : [],
+    budgets: cvBudgets(d.budgets),
+    favs: cvStrs(d.favs),
+    fridge: Array.isArray(d.fridge) ? run(d.fridge, cvFridge) : null,
+    diary: Array.isArray(d.diary) ? run(d.diary, cvDiary) : null,
+    photos: cvPhotos(d.photos)
+  };
+  out.dropped = st.dropped;
+  return out;
+}
 function bkImport(t) {
   let o;
   try {
@@ -3830,12 +4006,13 @@ function bkImport(t) {
   } catch (e) {
     return toast('内容を読み取れませんでした');
   }
-  const d = o && o.app == 'Kaimemo' && o.data;
-  if (!d || !Array.isArray(d.lists) || !Array.isArray(d.hist))
+  const d0 = o && o.app == 'Kaimemo' && o.data;
+  if (!d0 || !Array.isArray(d0.lists) || !Array.isArray(d0.hist))
     return toast('Kaimemoのバックアップではありません');
-  const nd = Array.isArray(d.diary) ? d.diary.length : null,
-    nf = Array.isArray(d.fridge) ? d.fridge.length : null,
-    om = cleanOcrMap(d.ocrMap);
+  const d = cleanBackupData(d0),
+    nd = d.diary ? d.diary.length : null,
+    nf = d.fridge ? d.fridge.length : null,
+    om = cleanOcrMap(d0.ocrMap);
   ask(
     '今のデータを、バックアップの内容に置き換えます。元に戻せません。<br>履歴' +
       d.hist.length +
@@ -3855,6 +4032,7 @@ function bkImport(t) {
       (om
         ? 'レシート読み取りの学習内容：入れ替わります'
         : 'レシート読み取りの学習内容：今のものを残します') +
+      (d.dropped ? '<br>読み込めない形のデータ' + d.dropped + '件は、取り除いて読み込みます。' : '') +
       '<br>画面の色・文字の大きさなどの設定は、変わりません。よろしいですか？',
     () => {
       S.lists = d.lists;
@@ -7540,12 +7718,12 @@ function rlist() {
   const keys = [...ROWS.map((x) => x[0]), 'その他'].filter((k) => g[k]);
   return (
     `<div class="pp" style="margin:6px 2px">全${RECIPES.length}品（あいうえお順）</div><div class="chips">${keys
-      .map((k) => `<button class="chip" data-a="rjump" data-n="${k}">${k}</button>`)
+      .map((k) => `<button class="chip" data-a="rjump" data-n="${escv(k)}">${k}</button>`)
       .join('')}</div>` +
     keys
       .map(
         (k) =>
-          `<h2 id="rg-${k}" style="margin:14px 2px \
+          `<h2 id="rg-${escv(k)}" style="margin:14px 2px \
 4px;font-size:15px;color:var(--sub);scroll-margin-top:60px">${k}（${g[k].length}）\
 </h2>${g[k].map(rcard).join('')}`
       )
@@ -7572,7 +7750,7 @@ function recipev() {
       'ハンバーグ',
       '餃子'
     ]
-      .map((x) => `<button class="chip" data-a="rex" data-n="${x}">${x}</button>`)
+      .map((x) => `<button class="chip" data-a="rex" data-n="${escv(x)}">${x}</button>`)
       .join('')}</div>`;
   else {
     const l = rsearch(V.rs);
@@ -7629,7 +7807,7 @@ function rdetailv() {
 <div class="pp" style="text-align:center">完成イメージ（イラスト） ・ 約${r.t}分\
 </div><div class="row" style="margin:10px 0">\
 <span style="font-weight:700;flex:1">何人分で作る？（1〜10人）</span>\
-<input class="in" id="rnp" inputmode="numeric" maxlength="2" data-k="rn" placeholder="${r.b}" value="${V.rn || ''}" \
+<input class="in" id="rnp" inputmode="numeric" maxlength="2" data-k="rn" placeholder="${escv(r.b)}" value="${escv(V.rn || '')}" \
 style="width:72px;text-align:right"><span>人分</span></div>\
 <div class="pp" style="margin:-4px 4px 6px">空のままなら、もとのレシピ（${r.b}人分）の分量です。</div>\
 <div id="rbody">${rbody(r, rpeople(r))}</div>\
@@ -7642,14 +7820,14 @@ style="width:72px;text-align:right"><span>人分</span></div>\
 }
 
 const rcHtml = (h, hl) =>
-  `<div class="rc"><div class="rt">🛒 ${esc(h.store)}</div><div class="rd">${h.date}　${
+  `<div class="rc"><div class="rt">🛒 ${esc(h.store)}</div><div class="rd">${escv(h.date)}　${
     h.tax == 'ex' ? '税抜価格' : '税込価格'
   }</div><div class="rl"></div>${h.items
     .map(
       (x) =>
         `<div class="ri"><span class="rn">${x.checked ? '✓ ' : ''}${
           hl && !x.adj ? hlName(x.name, hl) : esc(x.name)
-        }${x.adj ? '' : ' ' + (x.qty || 1) + (x.unit || '個')}</span><span class="rp">${
+        }${x.adj ? '' : ' ' + esc(x.qty || 1) + esc(x.unit || '個')}</span><span class="rp">${
           x.price == null ? '---' : yen(x.price * qmul(x))
         }</span></div>${
           qmul(x) > 1 && x.price != null
@@ -7771,8 +7949,8 @@ n' : ''}" \
 data-a="hdmode" data-i="all">全期間</button></div>${
       d.mode == 'range'
         ? `<section class="card"><div class="lbl" style="margin-top:0">はじめの日</div>\
-<input type="date" class="in" data-k="hdf" value="${d.from}"><div class="lbl">おわりの日</div>\
-<input type="date" class="in" data-k="hdt" value="${d.to}">\
+<input type="date" class="in" data-k="hdf" value="${escv(d.from)}"><div class="lbl">おわりの日</div>\
+<input type="date" class="in" data-k="hdt" value="${escv(d.to)}">\
 </section>`
         : '<section class="card">保存されているすべてのレシートが、対象です。</section>'
     }<section class="card"><div id="hdinfo" style="font-weight:700">${hdInfo()}</div></section>\
@@ -7891,7 +8069,7 @@ function donut(items, total) {
     .map((it) => {
       const f = it.v / total;
       if (items.length == 1)
-        return `<circle cx="${cx}" cy="${cy}" r="${(R0 + r0) / 2}" fill="none" stroke="${it.c}" stroke-width="${R0 - r0}"/>`;
+        return `<circle cx="${escv(cx)}" cy="${escv(cy)}" r="${(R0 + r0) / 2}" fill="none" stroke="${escv(it.c)}" stroke-width="${R0 - r0}"/>`;
       const a1 = a0 + f * 2 * Math.PI,
         lg = f > 0.5 ? 1 : 0,
         [x0, y0] = P(R0, a0),
@@ -7899,8 +8077,8 @@ function donut(items, total) {
         [x2, y2] = P(r0, a1),
         [x3, y3] = P(r0, a0);
       a0 = a1;
-      return `<path d="M${x0} ${y0}A${R0} ${R0} 0 ${lg} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${lg} 0 ${x3} ${y3}Z" \
-fill="${it.c}"/>`;
+      return `<path d="M${escv(x0)} ${escv(y0)}A${escv(R0)} ${escv(R0)} 0 ${escv(lg)} 1 ${escv(x1)} ${escv(y1)}L${escv(x2)} ${escv(y2)}A${escv(r0)} ${escv(r0)} 0 ${escv(lg)} 0 ${escv(x3)} ${escv(y3)}Z" \
+fill="${escv(it.c)}"/>`;
     })
     .join('');
   return `<svg viewBox="0 0 180 180" style="width:190px;height:190px;display:block;margin:4px auto" \
@@ -7916,7 +8094,7 @@ function pie(title, label, items) {
   return `<section class="card"><h2>${title}（${label}）</h2>${donut(items, tot)}<div style="margin-top:8px">${items
     .map(
       (x) =>
-        `<div class="rk"><span style="width:12px;height:12px;border-radius:50%;background:${x.c};flex:none">\
+        `<div class="rk"><span style="width:12px;height:12px;border-radius:50%;background:${escv(x.c)};flex:none">\
 </span><span class="nm">${esc(x.l)}</span>\
 <span style="text-align:right;font-size:13px"><b>${yen(x.v)}</b>\
 <br><span style="color:var(--sub)">${Math.round((x.v / tot) * 100)}%\
@@ -8002,11 +8180,11 @@ function calcv() {
   ];
   return (
     head('電卓', 'menu', 'calc') +
-    `<main><div class="cdisp"><div class="cex">${esc(c.ex)}</div><div class="cnum" style="font-size:${fs}px">${esc(cfmt(c.cur))}</div>\
+    `<main><div class="cdisp"><div class="cex">${esc(c.ex)}</div><div class="cnum" style="font-size:${escv(fs)}px">${esc(cfmt(c.cur))}</div>\
 </div><div class="cgrid">${keys
       .map(
         (k) =>
-          `<button class="ck2 ${k[2] || ''}" data-a="cb" data-i="${k[0]}">${k[1] || k[0]}</button>`
+          `<button class="ck2 ${escv(k[2] || '')}" data-a="cb" data-i="${escv(k[0])}">${k[1] || k[0]}</button>`
       )
       .join('')}</div></main>`
   );
@@ -8079,17 +8257,17 @@ function diaryv() {
       ? l
           .map(
             (e) =>
-              `<section class="card" data-a="dopen" data-i="${e.id}" style="cursor:pointer"><div class="sh">\
-<span>${e.date}</span>\
+              `<section class="card" data-a="dopen" data-i="${escv(e.id)}" style="cursor:pointer"><div class="sh">\
+<span>${escv(e.date)}</span>\
 </div>${
                 e.comment ? `<div class="pv nclamp">${esc(e.comment)}</div>` : ''
               }${
                 e.photos.length
                   ? `<div class="dphs" style="margin-bottom:8px">${e.photos
-                      .map((p) => `<img class="dth" data-pid="${p}" alt="">`)
+                      .map((p) => `<img class="dth" data-pid="${escv(p)}" alt="">`)
                       .join('')}</div>`
                   : ''
-              }<div style="text-align:right"><button class="dng" data-a="ddel" data-i="${e.id}" \
+              }<div style="text-align:right"><button class="dng" data-a="ddel" data-i="${escv(e.id)}" \
 style="padding:4px 10px">削除</button></div></section>`
           )
           .join('')
@@ -8102,13 +8280,13 @@ function diarywv() {
   return (
     head(w.id ? '日記を編集' : '日記を書く', 'dyback', 'diaryw') +
     `<main><div class="lbl">日付（今日まで）</div><input type="date" class="in" data-k="dd" max="${today()}" \
-value="${w.date}">\
+value="${escv(w.date)}">\
 <div class="lbl">写真（最大3枚）</div><div class="dphs">${w.photos
       .map(
         (p, i) =>
           `<div class="dph"><img ${
-            p.data ? `src="${p.data}"` : `data-pid="${p.id}"`
-          } data-a="dzoom" alt=""><button class="x" data-a="dpx" data-i="${i}">✕</button></div>`
+            p.data ? `src="${escv(p.data)}"` : `data-pid="${escv(p.id)}"`
+          } data-a="dzoom" alt=""><button class="x" data-a="dpx" data-i="${escv(i)}">✕</button></div>`
       )
       .join('')}${Array.from(
       { length: w.loading || 0 },
@@ -8902,7 +9080,7 @@ function advisorv() {
 <section class="card"><h2>💬 アドバイス</h2>${adv
       .map(
         (a) =>
-          `<div class="adv ${a.lv}"><div class="ai">${a.ic}</div><div class="at"><b>${esc(a.t)}</b><div>${esc(a.b)}</div>\
+          `<div class="adv ${escv(a.lv)}"><div class="ai">${a.ic}</div><div class="at"><b>${esc(a.t)}</b><div>${esc(a.b)}</div>\
 </div></div>`
       )
       .join('')}</section>
@@ -11567,7 +11745,7 @@ function ocrLearn(rows) {
       if (!r.o) return;
       const k = okey(r.o),
         n = String(r.n || '').trim();
-      if ([...k].length < 2 || !LET.test(k) || !n) return;
+      if ([...k].length < 2 || !LET.test(k) || !n || k === '__proto__') return;
       if (okey(n) === k || vkey(n) === vkey(r.o)) {
         delete M[k];
         return;
@@ -11938,7 +12116,7 @@ const drawer = () =>
             ? `<button data-a="go" data-i="fridge" \
 style="display:flex;align-items:center;justify-content:space-between">\
 <span>${x[1]}</span><span class="bdg">${fexp()}</span></button>`
-            : `<button data-a="go" data-i="${x[0]}">${x[1]}</button>`
+            : `<button data-a="go" data-i="${escv(x[0])}">${x[1]}</button>`
         }`
     )
     .join('')}</nav></div>`;
@@ -12851,7 +13029,7 @@ const A = {
     $('#hl').innerHTML =
       '<div class="hv" data-a="hclose" style="background:#000">' +
       '<img src="' +
-      t.src +
+      escv(t.src) +
       '" alt="" style="width:100%;height:100%;object-fit:contain"></div>';
     document.body.style.overflow = 'hidden';
   },
