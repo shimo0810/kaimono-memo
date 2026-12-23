@@ -10174,7 +10174,7 @@ function findStore(lines, medH, minX, maxX) {
   };
 }
 // 似た文字の読み違いを、前後の文字から判断して直す（1・I・l、0・O、力・カ など）
-function fixChars(t) {
+function fixLookalike(t) {
   const num = (x) => x.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
   // 日付・時刻の形（2O26/l2/23、l2:3O など）
   if (/\d/.test(t) && /^[\dOoIl|]{1,4}([/\-.年月:][\dOoIl|]{1,2}){1,2}日?$/.test(t)) return num(t);
@@ -10196,7 +10196,7 @@ function fixChars(t) {
 }
 function analyzeWords(words, W, H, rawText) {
   words = words
-    .map((w) => ({ ...w, t: fixChars(w.t.normalize('NFKC')) }))
+    .map((w) => ({ ...w, t: fixLookalike(w.t.normalize('NFKC')) }))
     .filter((w) => w.t.trim());
   if (!words.length)
     return {
