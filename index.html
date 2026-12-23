@@ -1532,6 +1532,75 @@ html[data-small] .drw {
     transform: none;
   }
 }
+/* ========== 動き（端末の「視差効果を減らす」がオンなら動かさない） ========== */
+button,
+summary,
+[data-a] {
+  touch-action: manipulation;
+}
+.drw {
+  overscroll-behavior: contain;
+}
+details.still[open] .rc {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main.m-view > :not(.bar):not(.fab) {
+    animation: m-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .ov.m-menu,
+  .ov.m-modal {
+    animation: m-fade 0.2s ease-out;
+  }
+  .ov.m-menu .drw {
+    animation: m-slide 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ov.m-modal > * {
+    animation: m-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ov.m-out {
+    pointer-events: none;
+    animation: m-fade 0.18s ease-in reverse forwards;
+  }
+  .ov.m-out .drw {
+    animation: m-slide 0.18s ease-in reverse forwards;
+  }
+  .toast {
+    animation: m-toast 0.2s ease-out;
+    transition: opacity 0.25s;
+  }
+  .toast.m-bye {
+    opacity: 0;
+  }
+}
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes m-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes m-slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes m-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+@keyframes m-toast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
 </style>
 </head><body>
 <!-- 起動画面（画像データを直接埋め込み。編集不要） -->
@@ -3760,7 +3829,8 @@ const bkText = () =>
       budgets: S.budgets,
       favs: S.favs,
       fridge: S.fridge,
-      ocrMap: S.ocrMap
+      ocrMap: S.ocrMap,
+      logos: S.logos
     }
   });
 function backupv() {
@@ -3994,7 +4064,15 @@ function cleanBackupData(d) {
     favs: cvStrs(d.favs),
     fridge: Array.isArray(d.fridge) ? run(d.fridge, cvFridge) : null,
     diary: Array.isArray(d.diary) ? run(d.diary, cvDiary) : null,
-    photos: cvPhotos(d.photos)
+    photos: cvPhotos(d.photos),
+    logos: Array.isArray(d.logos)
+      ? d.logos
+          .filter(
+            (e) => isObj(e) && /^[01]{384}$/.test(e.h) && okNum(e.a) && typeof e.n == 'string'
+          )
+          .map((e) => ({ h: e.h, a: e.a, n: e.n }))
+          .slice(-60)
+      : null
   };
   out.dropped = st.dropped;
   return out;
@@ -4043,6 +4121,7 @@ function bkImport(t) {
       S.favs = d.favs || [];
       if (Array.isArray(d.fridge)) S.fridge = d.fridge;
       if (om) S.ocrMap = om;
+    if (d.logos) S.logos = d.logos;
       if (Array.isArray(d.diary)) {
         S.diary.forEach((e) => e.photos.forEach(pDel));
         S.diary = d.diary;
@@ -8329,7 +8408,8 @@ async function prepBackup() {
       fridge: S.fridge,
       diary: S.diary,
       photos: ph,
-      ocrMap: S.ocrMap
+      ocrMap: S.ocrMap,
+      logos: S.logos
     }
   });
   if (V.v == 'backup') R();
@@ -9745,11 +9825,25 @@ function numTok(raw) {
     neg = true;
     t = t.replace(/^[-−▲△]\s*/, '');
   }
+  const marked = /^[¥\\￥]|円$/.test(t); // 金額の印がある
   t = t.replace(/^[¥\\￥Y羊]\s*/, '').replace(/円$/, '');
   // 桁区切りの読み違い（1:980、1・980 など）：後ろが3桁のときだけカンマとして扱う
   t = t.replace(/(\d)[:;'`、。･・](?=\d{3}(?!\d))/g, '$1,');
-  if (t.length >= 2 && /\d/.test(t) && /^[\dOolI|,.]+$/.test(t))
+  if (t.length >= 2 && (/\d/.test(t) || marked) && /^[\dOolI|,.]+$/.test(t))
     t = t.replace(/[Oo]/g, '0').replace(/[lI|]/g, '1');
+  // S→5、B→8、Z→2 なども直す。末尾のアルファベット（税区分の記号など）は対象外
+  if (
+    /^[\dOoQDIli|SsZzB,.]+$/.test(t) &&
+    !/[SsZzBQD]$/.test(t) &&
+    (t.match(/\d/g) || []).length >= (marked ? 1 : 2) &&
+    t.length >= (marked ? 2 : 3)
+  )
+    t = t
+      .replace(/[OoQD]/g, '0')
+      .replace(/[Ili|]/g, '1')
+      .replace(/[Zz]/g, '2')
+      .replace(/[Ss]/g, '5')
+      .replace(/B/g, '8');
   if (/^\d{1,3}(,\d{3})+$/.test(t)) return { v: +t.replace(/,/g, ''), neg };
   if (/^\d{1,3}(\.\d{3})+$/.test(t)) return { v: +t.replace(/\./g, ''), neg };
   if (/^\d{1,7}$/.test(t)) return { v: +t, neg };
@@ -9972,6 +10066,63 @@ function storeScore(L, i, lines, t, medH, minX, maxX) {
     p += 10;
   return p;
 }
+// あいさつ文などの定型の言葉（店舗名・商品名にしない）。空白や濁点の読み違いがあっても判定する
+const GREET =
+  /ありが[とど]|有難う|[ごこ][ざさ]いま|いらっしゃ|またのご|お越し|お待ちして|[ご御]来店|ご利用|ご愛顧|お客[様さ]|いたします|くださ[いぃ]|下さい|お願い[しい]|お買い?上げ?(?:いただ|ありが)|返品|お問い?合わ?せ|アンケート|ホームページ|定休日|営業時間/;
+const isGreet = (t) => GREET.test(t.replace(/\s/g, ''));
+// よくあるチェーン店（照合前に、空白・長音・ハイフン・中点を除いて大文字にそろえる）。足すときはここに1行追加
+const CHAINS = [
+  ['セブン-イレブン', /セブンイレブン|7ELEVEN|SEVENELEVEN/],
+  ['ファミリーマート', /ファミリマト|FAMILYMART/],
+  ['ローソン', /ロソン|LAWSON/],
+  ['ミニストップ', /ミニストップ|MINISTOP/],
+  ['デイリーヤマザキ', /デイリヤマザキ/],
+  ['クスリのアオキ', /[クく][スす][リり][のノ]アオキ/],
+  ['ゲンキー', /ゲンキ|GENKY/],
+  ['ハニー', /ハニ(食彩|新鮮|クランデ|ARENA)|^ハニ(.{0,8}店)?$/],
+  ['グルメ館', /グルメ館/],
+  ['ワイプラザ', /ワイプラザ|WAIPLAZA/],
+  ['ヤスサキ', /ヤスサキ|YASUZAKI/],
+  ['バロー', /^バロ(.{0,8}店)?$/],
+  ['アルビス', /アルビス/],
+  ['ハーツ', /県民(せいきょう|生協)/],
+  ['Aコープ', /Aコプ/],
+  ['平和堂', /平和堂/],
+  ['アル・プラザ', /アルプラザ/],
+  ['フレンドマート', /フレンドマト/],
+  ['PLANT', /^PLANT\d/],
+  ['大阪屋ショップ', /大阪屋ショップ/],
+  ['イオン', /^イオン|AEON/],
+  ['マックスバリュ', /マックスバリュ/],
+  ['アピタ', /アピタ/],
+  ['業務スーパー', /業務スパ/],
+  ['ドン・キホーテ', /ドンキホテ/],
+  ['ウエルシア', /ウエルシア|WELCIA/],
+  ['V・drug', /VDRUG/],
+  ['ツルハドラッグ', /ツルハ/],
+  ['マツモトキヨシ', /マツモトキヨシ/],
+  ['スギ薬局', /スギ薬局|スギドラッグ/],
+  ['ドラッグコスモス', /ドラッグコスモス/],
+  ['ダイソー', /ダイソ|DAISO/],
+  ['セリア', /^(セリア|SERIA)/]
+];
+// レシートの上の方（値段のない行）にチェーン名があれば、店名にする。支店名（○○店）があれば付ける
+function findChain(lines) {
+  const head = lines
+    .slice(0, 10)
+    .filter((L) => !L.price)
+    .map((L) => L.text.replace(/\s+/g, ' ').replace(TEL_RE, '').trim())
+    .filter((t) => t && !isGreet(t) && !ADDR_RE.test(t));
+  for (const t of head) {
+    const k = t.toUpperCase().replace(/[\s\-−‐―ー・･.,'’]/g, '');
+    const c = CHAINS.find((x) => x[1].test(k));
+    if (!c) continue;
+    if (/店$/.test(t) && t.length <= 28) return t;
+    const br = head.find((x) => x !== t && /^[^\d¥￥]{1,14}店$/.test(x) && !/[本当全各]店$/.test(x));
+    return br ? c[0] + ' ' + br : c[0];
+  }
+  return '';
+}
 function findStore(lines, medH, minX, maxX) {
   const W = Math.max(1, maxX - minX),
     cands = [];
@@ -9979,6 +10130,7 @@ function findStore(lines, medH, minX, maxX) {
     const t = L.text.replace(/\s+/g, ' ').replace(TEL_RE, '').trim();
     if (t.length < 2 || t.length > 28 || ADDR_RE.test(t)) return;
     if (
+      isGreet(t) ||
       KW.head.test(t) ||
       KW.sum.test(t) ||
       KW.pay.test(t) ||
@@ -10006,6 +10158,11 @@ function findStore(lines, medH, minX, maxX) {
     cands.push({ t, s: s + p / 10, old: s, p });
   });
   cands.sort((a, b) => b.s - a.s);
+  const chain = findChain(lines);
+  if (chain) {
+    const others = cands.map((x) => x.t).filter((x) => x !== chain);
+    return { store: chain, cands: [chain, ...others].slice(0, 3), flag: false };
+  }
   const b = cands[0];
   return {
     store: b && (b.old >= 4 || b.p >= 60) ? b.t : '',
@@ -10016,8 +10173,31 @@ function findStore(lines, medH, minX, maxX) {
     flag: !(b && (b.old >= 6.5 || b.p >= 75))
   };
 }
+// 似た文字の読み違いを、前後の文字から判断して直す（1・I・l、0・O、力・カ など）
+function fixChars(t) {
+  const num = (x) => x.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
+  // 日付・時刻の形（2O26/l2/23、l2:3O など）
+  if (/\d/.test(t) && /^[\dOoIl|]{1,4}([/\-.年月:][\dOoIl|]{1,2}){1,2}日?$/.test(t)) return num(t);
+  // 単位の前の数字（5OOml → 500ml、l00g → 100g）。「2L」などの単位の文字は変えない
+  t = t.replace(/(?<![A-Za-z])[\dOoIl|]+(?=(?:ml|mL|kg|g|cc)(?![A-Za-z]))/g, (x) =>
+    /\d/.test(x) ? num(x) : x
+  );
+  // 個数（I個 → 1個、×l → ×1）
+  t = t.replace(/(?<![A-Za-z])[Il|](?=[個コ点本枚袋])/g, '1').replace(/([×@])[Il|](?![A-Za-z])/g, '$11');
+  // カタカナの中にまぎれた、形の似た漢字・記号（力ップ → カップ、コ一ヒ一 → コーヒー）
+  const KANA = { 力: 'カ', 口: 'ロ', 夕: 'タ', 卜: 'ト', 工: 'エ', 二: 'ニ', 八: 'ハ', 才: 'オ' };
+  t = t.replace(/[力口夕卜工二八才]/g, (c, i, all) => {
+    const prev = all[i - 1] || '',
+      next = all[i + 1] || '';
+    const k = /[ァ-ヶー]/;
+    return (k.test(prev) && (k.test(next) || !next)) || (!prev && k.test(next)) ? KANA[c] : c;
+  });
+  return t.replace(/(?<=[ァ-ヶー])[-−‐―一](?=[ァ-ヶー]|$)/g, 'ー');
+}
 function analyzeWords(words, W, H, rawText) {
-  words = words.map((w) => ({ ...w, t: w.t.normalize('NFKC') })).filter((w) => w.t.trim());
+  words = words
+    .map((w) => ({ ...w, t: fixChars(w.t.normalize('NFKC')) }))
+    .filter((w) => w.t.trim());
   if (!words.length)
     return {
       store: '',
@@ -10169,7 +10349,7 @@ function analyzeWords(words, W, H, rawText) {
   for (let i = 0; i < end; i++) {
     const L = lines[i],
       t = L.text;
-    if (isContact(t) || KW.head.test(t) || /\d{4}\s*[年\/.\-]\s*\d|\d{1,2}:\d{2}/.test(t)) {
+    if (isContact(t) || isGreet(t) || KW.head.test(t) || /\d{4}\s*[年\/.\-]\s*\d|\d{1,2}:\d{2}/.test(t)) {
       pend = null;
       continue;
     }
@@ -10537,6 +10717,102 @@ const goodEnough = (a) =>
 
 // ========== レシート読み取り（OCR）：購入画面への受け渡し ==========
 // o：読み取った商品名（学習用）、no：補正前の読み取り（元に戻す用）、nc：商品名の候補、pc：金額の候補（要確認の行だけ）
+// ロゴの記憶：一度記録したレシート上部の形を覚えて、次から店名を推定する（画像そのものは保存しない）
+function logoPrint(cv) {
+  try {
+    const W = 200,
+      H = Math.round((cv.height * W) / cv.width),
+      c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(cv, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data,
+      g = [];
+    for (let i = 0; i < W * H; i++) g.push(d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1);
+    const th = (g.reduce((a, b) => a + b, 0) / g.length) * 0.75,
+      ink = (px, py) => g[py * W + px] < th;
+    // 上から最初のまとまり（ロゴや屋号）を探す
+    let y0 = -1,
+      y1 = -1,
+      gap = 0;
+    for (let y = 0; y < Math.min(H, 240); y++) {
+      let n = 0;
+      for (let px = 0; px < W; px++) if (ink(px, y)) n++;
+      if (n >= 3 && n < W * 0.9) {
+        if (y0 < 0) y0 = y;
+        y1 = y;
+        gap = 0;
+      } else if (y0 >= 0 && ++gap > 3) {
+        if (y1 - y0 >= 12) break;
+        y0 = -1;
+      }
+    }
+    if (y0 < 0 || y1 - y0 < 12) return null;
+    let x0 = W,
+      x1 = 0;
+    for (let y = y0; y <= y1; y++)
+      for (let px = 0; px < W; px++)
+        if (ink(px, y)) {
+          x0 = Math.min(x0, px);
+          x1 = Math.max(x1, px);
+        }
+    const bw = x1 - x0 + 1,
+      bh = y1 - y0 + 1;
+    if (bw < 24) return null;
+    const t = document.createElement('canvas');
+    t.width = 32;
+    t.height = 12;
+    const tx = t.getContext('2d', { willReadFrequently: true });
+    tx.drawImage(c, x0, y0, bw, bh, 0, 0, 32, 12);
+    const td = tx.getImageData(0, 0, 32, 12).data,
+      v = [];
+    for (let i = 0; i < 384; i++) v.push(td[i * 4]);
+    const avg = v.reduce((a, b) => a + b, 0) / 384;
+    return { h: v.map((q) => (q < avg ? '1' : '0')).join(''), a: Math.round((bw / bh) * 100) / 100 };
+  } catch (e) {
+    return null;
+  }
+}
+// 2つの形の違い（0＝同じ、1＝まったく別）
+function logoDist(p, q) {
+  if (Math.max(p.a, q.a) / Math.min(p.a, q.a) > 1.3) return 1;
+  let diff = 0,
+    any = 0;
+  for (let i = 0; i < 384; i++) {
+    if (p.h[i] !== q.h[i]) diff++;
+    if (p.h[i] === '1' || q.h[i] === '1') any++;
+  }
+  return any ? diff / any : 1;
+}
+function logoFind(p) {
+  let best = null;
+  if (p)
+    (S.logos || []).forEach((e) => {
+      const d = logoDist(p, e);
+      if (d <= 0.32 && (!best || d < best.d)) best = { n: e.n, d, e };
+    });
+  return best;
+}
+function logoLearn(p, name) {
+  const n = String(name || '').trim();
+  if (!p || !n || n == '未定') return;
+  const hit = logoFind(p),
+    list = (S.logos || []).filter((e) => !hit || e !== hit.e);
+  list.push({ h: p.h, a: p.a, n });
+  S.logos = list.slice(-60);
+}
+// 文字で店名がはっきり分からないとき、覚えたロゴから店名を入れる（確認できるよう「要確認」のまま）
+function applyLogo(a) {
+  const hit = logoFind(a.logo);
+  if (!hit) return;
+  const known = S.stores.includes(a.store) || CHAINS.some((c) => String(a.store).startsWith(c[0]));
+  if (!known && (!a.store || a.storeFlag || hit.d <= 0.15)) {
+    a.store = hit.n;
+    a.storeFlag = true;
+  }
+  a.storeCands = [hit.n, ...(a.storeCands || []).filter((x) => x !== hit.n)].slice(0, 3);
+}
 function ocrReview(a) {
   const ex = a.taxKind == 'out',
     rows = a.items.map((x) => ({
@@ -10577,7 +10853,8 @@ function ocrReview(a) {
     found: a.items.length,
     warns: a.warns,
     flags: { store: a.storeFlag, date: a.dateFlag },
-    storeCands: a.storeCands
+    storeCands: a.storeCands,
+    logo: a.logo
   };
   V.scan = null;
   V.v = 'buy';
@@ -11861,6 +12138,7 @@ function polish(a) {
       a.warns = a.warns.filter((w) => !w.startsWith('お店の名前'));
     }
   } catch (e) {}
+  applyLogo(a);
   a.items.forEach((it) => {
     it.o = it.n;
   });
@@ -12013,7 +12291,9 @@ async function ocrStart(file) {
     if (job !== ocrJob) return;
     if (!best) best = await tessRun(v, job, setm);
     if (job !== ocrJob || !best) return;
-    ocrReview(polish(best));
+    const a = polish(best);
+    a.logo = logoPrint(v.A);
+    ocrReview(a);
   } catch (e) {
     V.scanW = null;
     if (job !== ocrJob) return;
@@ -12126,6 +12406,26 @@ const modal = () =>
     V.modal.x ? `<button class="sec" data-a="mx">${V.modal.x.label}</button>` : ''
   }<button class="pri" data-a="myes">${V.modal.ok || 'OK'}</button></div></div></div>`;
 
+// 動き：画面の切り替え・メニュー・確認ダイアログを「開いた／閉じた瞬間」だけ動かす
+function motion(fresh, oldMenu, oldModal) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ovs = [...document.querySelectorAll('#root > .ov')];
+  const menu = ovs.find((o) => o.querySelector('.drw'));
+  const dialog = ovs.find((o) => !o.querySelector('.drw'));
+  if (fresh) document.querySelectorAll('#root > main').forEach((m) => m.classList.add('m-view'));
+  if (menu && !oldMenu) menu.classList.add('m-menu');
+  if (dialog && !oldModal) dialog.classList.add('m-modal');
+  [
+    [oldMenu, menu],
+    [oldModal, dialog]
+  ].forEach(([old, now]) => {
+    if (!old || now) return;
+    old.classList.remove('m-menu', 'm-modal');
+    old.classList.add('m-out');
+    $('#hl').appendChild(old);
+    setTimeout(() => old.remove(), 180);
+  });
+}
 function R() {
   const f = {
     settings: settingsv,
@@ -12157,10 +12457,19 @@ function R() {
     lastV === V.v
       ? [...document.querySelectorAll('#root details[data-dk][open]')].map((d) => d.dataset.dk)
       : [];
+  const fresh = lastV !== V.v;
+  const olds = [...document.querySelectorAll('#root > .ov')];
+  const oldMenu = olds.find((o) => o.querySelector('.drw'));
+  const oldModal = olds.find((o) => !o.querySelector('.drw'));
   $('#root').innerHTML = f() + (V.menu ? drawer() : '') + (V.modal ? modal() : '');
+  motion(fresh, oldMenu, oldModal);
   if (keep.length)
     document.querySelectorAll('#root details[data-dk]').forEach((d) => {
-      if (keep.includes(d.dataset.dk)) d.open = true;
+      if (keep.includes(d.dataset.dk)) {
+        d.open = true;
+        d.classList.add('still');
+        d.addEventListener('toggle', () => d.open || d.classList.remove('still'));
+      }
     });
   if (lastV !== V.v) {
     window.scrollTo(0, 0);
@@ -12179,6 +12488,7 @@ function toast(m, ms) {
 eee';
   t.textContent = m;
   document.body.appendChild(t);
+  setTimeout(() => t.classList.add('m-bye'), (ms || 1800) - 250);
   setTimeout(() => t.remove(), ms || 1800);
 }
 const ask = (msg, fn) => {
@@ -12411,7 +12721,7 @@ const A = {
       R();
       return toast('履歴を直しました');
     }
-    if (V.b.ocr) ocrLearn(V.b.rows);
+    if (V.b.ocr) ocrLearn(V.b.rows), logoLearn(V.b.logo, V.b.store);
     S.hist.push({
       id: uid(),
       date: (V.b.ocr && V.b.date) || today(),
