@@ -1601,6 +1601,54 @@ details.still[open] .rc {
     transform: translate(-50%, 8px);
   }
 }
+/* ========== メニュー ========== */
+.drw .mh {
+  margin-bottom: 6px;
+  padding: 9px 14px 17px;
+  border-radius: 18px 18px 0 0;
+  background: var(--ink);
+  color: #fff;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 8px repeat-x;
+}
+.drw .mh b {
+  display: block;
+  font-size: 21px;
+}
+.drw button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px;
+  border-radius: 14px;
+  font-size: 15.5px;
+}
+.drw .mi {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--ac2);
+  font-size: 17px;
+}
+.drw .mn {
+  flex: 1;
+  min-width: 0;
+}
+.drw button.on {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+.drw button.on .mi {
+  background: #ffffff2b;
+}
 </style>
 </head><body>
 <!-- 起動画面（画像データを直接埋め込み。編集不要） -->
@@ -12371,35 +12419,34 @@ function scanv() {
 
 // ========== メニュー・確認ダイアログ・通知・画面の描画 R() ==========
 const fexp = () => S.fridge.filter((x) => x.d < today()).length;
-const drawer = () =>
-  `<div class="ov" data-a="close"><nav class="drw"><h2 style="padding:0 10px 10px">Kaimemo</h2>${[
-    ['home', '🛒 買い物リスト'],
-    ['hist', '🧾 レシート帳'],
-    ['stat', '📊 統計'],
-    ['budget', '💰 予算'],
-    ['advisor', '🤖 AI買い物アドバイザー'],
-    ['rank', '🏆 ランキング'],
-    ['tips', '💡 豆知識'],
-    ['recipe', '🍳 お助けレシピ'],
-    ['diary', '📔 料理日記'],
-    ['fridge', '🧊 冷蔵庫管理'],
-    ['notes', '📝 メモ'],
-    ['calc', '🧮 電卓'],
-    ['stores', '🏬 店舗登録'],
-    ['backup', '💾 バックアップ'],
-    ['settings', '⚙️ 設定']
-  ]
-    .map(
-      (x) =>
-        `${
-          x[0] == 'fridge' && fexp()
-            ? `<button data-a="go" data-i="fridge" \
-style="display:flex;align-items:center;justify-content:space-between">\
-<span>${x[1]}</span><span class="bdg">${fexp()}</span></button>`
-            : `<button data-a="go" data-i="${escv(x[0])}">${x[1]}</button>`
-        }`
-    )
-    .join('')}</nav></div>`;
+// メニューの項目（[画面名, アイコン, 表示名]）
+const MENU = [
+  ['home', '🛒', '買い物リスト'],
+  ['hist', '🧾', 'レシート帳'],
+  ['stat', '📊', '統計'],
+  ['budget', '💰', '予算'],
+  ['advisor', '🤖', 'AI買い物アドバイザー'],
+  ['rank', '🏆', 'ランキング'],
+  ['tips', '💡', '豆知識'],
+  ['recipe', '🍳', 'お助けレシピ'],
+  ['diary', '📔', '料理日記'],
+  ['fridge', '🧊', '冷蔵庫管理'],
+  ['notes', '📝', 'メモ'],
+  ['calc', '🧮', '電卓'],
+  ['stores', '🏬', '店舗登録'],
+  ['backup', '💾', 'バックアップ'],
+  ['settings', '⚙️', '設定']
+];
+const drawer = () => {
+  const n = fexp();
+  const row = ([v, icon, name]) =>
+    `<button data-a="go" data-i="${escv(v)}"${v == V.v ? ' class="on" aria-current="page"' : ''}>\
+<span class="mi" aria-hidden="true">${icon}</span><span class="mn">${name}</span>\
+${v == 'fridge' && n ? `<span class="bdg">${n}</span>` : ''}</button>`;
+  return `<div class="ov" data-a="close"><nav class="drw">\
+<div class="mh"><b>Kaimemo</b></div>\
+${MENU.map(row).join('')}</nav></div>`;
+};
 const modal = () =>
   `<div class="ov"><div class="dl"><p style="margin:0">${V.modal.msg}</p>\
 <div class="btns" style="flex-wrap:wrap"><button data-a="mno">キャンセル</button>${
