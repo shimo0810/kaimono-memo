@@ -1713,6 +1713,21 @@ details.still[open] .rc {
   transform: rotate(-18deg);
   pointer-events: none;
 }
+/* 購入画面：チェック欄は大きく、削除は離れた位置に */
+.row .ck {
+  width: 32px;
+  height: 32px;
+}
+.row .bdel {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 12px 6px 0;
+  border: 0;
+  background: none;
+  color: var(--sub);
+  font-size: 12px;
+  text-decoration: underline;
+}
 </style>
 </head><body>
 <!-- 起動画面（画像データを直接埋め込み。編集不要） -->
@@ -2504,13 +2519,7 @@ value="${escv(b.date)}">${
         : `<div class="card sh"><span>🏬 ${esc(b.store)}</span></div>`
     }${
       b.memo ? `<div class="memo">📝 ${esc(b.memo)}</div>` : ''
-    }<div class="lbl">価格の種類</div>${taxSel(b.tax || 'in')}${
-      !b.hid && !b.ocr && (b.pay || 'PayPay') == 'PayPay'
-        ? '<div class="row" style="margin:10px 0">\
-<span style="flex:1;font-weight:700">PayPayで支払うとき</span>\
-<button class="sec" data-a="paypay">PayPayを起動</button></div>'
-        : ''
-    }<datalist id="itl">${opts(itemsAt(b.store))}</datalist>\
+    }<div class="lbl">価格の種類</div>${taxSel(b.tax || 'in')}<datalist id="itl">${opts(itemsAt(b.store))}</datalist>\
 <div class="lbl">個・本・枚・冊・袋・箱・組・パックのときは、金額欄に1つ分の値段を入れます（数量をかけます）。\
 g・kg・mL・Lのときは、全体の値段を入れます</div>${b.rows
       .map(
@@ -2558,15 +2567,14 @@ data-n="${esc(r.no)}">元に戻す\
             r.q,
             r.u,
             `<span class="pp" id="lt${escv(i)}">${ltxt(r)}</span>`
-          )}</div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${escv(i)}" value="${escv(r.p)}" \
+          )}<button class="bdel" data-a="brow" data-i="${escv(i)}">削除</button></div><input class="in pr" inputmode="numeric" data-k="bv" data-i="${escv(i)}" value="${escv(r.p)}" \
 placeholder="¥" ${r.n.trim() ? '' : 'd\
 isabled'}>\
 <input type="checkbox" class="ck" id="bk${escv(i)}" \
 data-k="bc" data-i="${escv(i)}" ${r.c ? 'c\
 hecked' : ''} ${r.n.trim() ? '' : 'd\
 isabled'}>\
-<button class="x" data-a="brow" data-i="${escv(i)}">✕\
-</button></div>`
+</div>`
       )
       .join(
         ''
@@ -2579,11 +2587,15 @@ isabled'}>\
     }</main><div class="bar bb"><div class="b1"><span class="sum">合計</span>\
 <input id="tt" class="in" inputmode="numeric" data-k="bt" value="${
       escv(V.b.tot == null ? buyTotal() : V.b.tot)
-    }" style="font-size:20px;font-weight:500;width:104px;padding:4px 8px">\
+    }" style="font-size:20px;font-weight:500;flex:1;width:0;min-width:0;padding:4px 8px">\
 <span class="sum" style="margin-left:6px">支払い</span>\
-<select class="in" data-k="bp" style="flex:1;padding:6px 8px;font-size:15px">${PAYS.map(
+<select class="in" data-k="bp" style="flex:none;width:98px;padding:6px 4px;font-size:13px">${PAYS.map(
       (p) => `<option${(V.b.pay || 'PayPay') == p ? ' selected' : ''}>${p}</option>`
-    ).join('')}</select></div><div class="b1">\
+    ).join('')}</select>${
+      !b.hid && !b.ocr && (b.pay || 'PayPay') == 'PayPay'
+        ? '<button class="chip" data-a="paypay" style="flex:none;margin:0;padding:8px 9px;font-size:12px;font-weight:700;white-space:nowrap">PayPay起動</button>'
+        : ''
+    }</div><div class="b1">\
 <span data-a="tauto" style="color:var(--ac);font-size:12px;white-space:nowrap;padding:6px 2px">自動に戻す\
 </span><button class="pri" data-a="bdone">${V.b.hid ? '保存する' : '購入完了'}</button></div></div>`
   );
@@ -3415,7 +3427,7 @@ HELPS.stores +=
 「未定」は、いつも一番上です。</div>';
 HELPS.buy +=
   '<div class="m-box"><b>PayPayを起動</b>\
-<br>支払い方法がPayPayのときだけ、「PayPayを起動」ボタンが出ます。押すと、PayPayアプリが開きます。\
+<br>支払い方法がPayPayのときだけ、下の「支払い」の右に「PayPay起動」ボタンが出ます。押すと、PayPayアプリが開きます。\
 PayPayが入っていないときは、エラーが出ます。</div>';
 HELPS.backup +=
   '<div class="m-box"><b>料理日記の写真</b>\
@@ -3501,7 +3513,7 @@ style="margin:0;flex:1">PayPay ▾</span></div><div style="display:flex;gap:6px;
 <p class="m-sub">税込・税抜の切り替えは、金額欄の上にあります。レシートにも表示されます。</p>\
 <p class="m-sub">店舗が「未定」の予定は、購入画面で、購入店舗を入れ直します。「未定」のままでは、\
 購入できません。</p><div class="m-box"><b>PayPayを起動</b>\
-<br>支払い方法がPayPayのときだけ、「PayPayを起動」ボタンが出ます。押すと、PayPayアプリが開きます。\
+<br>支払い方法がPayPayのときだけ、下の「支払い」の右に「PayPay起動」ボタンが出ます。押すと、PayPayアプリが開きます。\
 PayPayが入っていないときは、エラーが出ます。</div>`
 });
 HELPS.home +=
@@ -12882,7 +12894,18 @@ const A = {
     R();
   },
   brow(i) {
-    V.b.rows.splice(i, 1);
+    const r = V.b.rows[i],
+      del = () => {
+        const k = V.b.rows.indexOf(r);
+        if (k >= 0) V.b.rows.splice(k, 1);
+      };
+    // 名前のある行は、確認してから削除する（誤タップ対策）
+    if (r.n.trim())
+      return ask(
+        '「' + esc(r.n) + '」を削除しますか？' + (r.c ? '<br>チェック済み（カゴに入れた商品）です。' : ''),
+        del
+      );
+    del();
     R();
   },
   bdone() {
