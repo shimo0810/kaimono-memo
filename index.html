@@ -1728,6 +1728,9 @@ details.still[open] .rc {
   font-size: 12px;
   text-decoration: underline;
 }
+.bar .b1 {
+  gap: 5px;
+}
 </style>
 </head><body>
 <!-- 起動画面（画像データを直接埋め込み。編集不要） -->
@@ -2587,13 +2590,13 @@ isabled'}>\
     }</main><div class="bar bb"><div class="b1"><span class="sum">合計</span>\
 <input id="tt" class="in" inputmode="numeric" data-k="bt" value="${
       escv(V.b.tot == null ? buyTotal() : V.b.tot)
-    }" style="font-size:20px;font-weight:500;flex:1;width:0;min-width:0;padding:4px 8px">\
+    }" style="font-size:17px;font-weight:500;flex:1;width:0;min-width:0;padding:4px 2px">\
 <span class="sum" style="margin-left:6px">支払い</span>\
-<select class="in" data-k="bp" style="flex:none;width:98px;padding:6px 4px;font-size:13px">${PAYS.map(
+<select class="in" data-k="bp" style="flex:none;width:88px;padding:6px 2px;font-size:12px">${PAYS.map(
       (p) => `<option${(V.b.pay || 'PayPay') == p ? ' selected' : ''}>${p}</option>`
     ).join('')}</select>${
       !b.hid && !b.ocr && (b.pay || 'PayPay') == 'PayPay'
-        ? '<button class="chip" data-a="paypay" style="flex:none;margin:0;padding:8px 9px;font-size:12px;font-weight:700;white-space:nowrap">PayPay起動</button>'
+        ? '<button class="chip" data-a="paypay" style="flex:none;margin:0;padding:8px 6px;font-size:11px;font-weight:700;white-space:nowrap">PayPay起動</button>'
         : ''
     }</div><div class="b1">\
 <span data-a="tauto" style="color:var(--ac);font-size:12px;white-space:nowrap;padding:6px 2px">自動に戻す\
