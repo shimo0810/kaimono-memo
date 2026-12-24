@@ -1649,6 +1649,55 @@ details.still[open] .rc {
 .drw button.on .mi {
   background: #ffffff2b;
 }
+/* ========== 起動画面の季節の飾り ========== */
+#splash .sea {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#splash svg.sea {
+  transform-origin: 50% 40%;
+  animation:
+    spfade 0.7s ease-out both,
+    spzoom 1.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+#splash .pt {
+  position: absolute;
+  top: -40px;
+  line-height: 1;
+  animation: sp-fall linear infinite;
+}
+#splash .fw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-fw 1.3s ease-out infinite;
+}
+@keyframes sp-fall {
+  to {
+    transform: translate(var(--dx), calc(100vh + 80px)) rotate(var(--r));
+  }
+}
+@keyframes sp-fw {
+  from {
+    transform: scale(0.15);
+  }
+  to {
+    transform: scale(1.2);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #splash .pt {
+    display: none;
+  }
+  #splash svg.sea,
+  #splash .fw {
+    animation: none;
+  }
+}
 </style>
 </head><body>
 <!-- 起動画面（画像データを直接埋め込み。編集不要） -->
@@ -1668,6 +1717,79 @@ details.still[open] .rc {
     if (q && q.set && q.set.splash === false) {
       if (e.parentNode) e.parentNode.removeChild(e);
       return;
+    }
+  } catch (x) {}
+  // ===== 季節の飾り（ベースの画像は変えず、上に重ねる）。確認用: URL の末尾に #season=xmas などを付ける =====
+  try {
+    var SEASONS = [
+      // [名前, 開始(月*100+日), 終了, 帽子・飾り, 降るもの]
+      ['newyear', 101, 107, 'mikan', '✨'],
+      ['setsubun', 201, 203, 'oni', '🫘'],
+      ['valentine', 207, 214, '', '💗'],
+      ['spring', 301, 415, '', '🌸'],
+      ['shinryoku', 416, 430, '', '🍃'],
+      ['kodomo', 501, 505, 'kabuto', '🎏'],
+      ['shinryoku', 506, 531, '', '🍃'],
+      ['rainy', 601, 630, '', '💧'],
+      ['summer', 701, 831, 'straw', 'fireworks'],
+      ['halloween', 1015, 1031, 'witch', '🎃'],
+      ['autumn', 901, 1130, '', '🍁'],
+      ['xmas', 1201, 1226, 'santa', 'snow'],
+      ['winter', 1227, 1231, '', 'snow'],
+      ['winter', 101, 229, '', 'snow']
+    ];
+    var now = new Date(),
+      md = (now.getMonth() + 1) * 100 + now.getDate(),
+      want = (location.hash.match(/season=(\w+)/) || [])[1],
+      sn = SEASONS.filter(function (x) {
+        return want ? x[0] === want : md >= x[1] && md <= x[2];
+      })[0];
+    if (sn) {
+      // 帽子などの形（中心が頭のてっぺん、幅200を基準）
+      var HATS = {
+        santa:
+          '<path d="M-90 0C-72-92-12-150 50-140C100-132 122-80 130-28C104-60 82-72 62-68C78-46 88-20 90 0Z" fill="#d8232f"/><circle cx="132" cy="-26" r="27" fill="#fff"/><rect x="-108" y="-18" width="216" height="42" rx="21" fill="#fff"/>',
+        witch:
+          '<ellipse rx="128" ry="26" fill="#35204f"/><path d="M-72-6L-8-168Q16-196 74-164L30-150L72-6Z" fill="#35204f"/><path d="M-66-22L-58-42H58L66-22Z" fill="#f28c28"/>',
+        mikan:
+          '<ellipse cy="-34" rx="56" ry="44" fill="#ff9d1f"/><path d="M0-76Q30-112 66-90Q36-60 0-76Z" fill="#3f9b45"/><rect x="-7" y="-86" width="14" height="14" rx="4" fill="#6b4a1f"/>',
+        oni: '<path d="M-68 0L-50-96L-20-6ZM68 0L50-96L20-6Z" fill="#ffd54f" stroke="#c98a00" stroke-width="6" stroke-linejoin="round"/>',
+        straw:
+          '<ellipse rx="138" ry="30" fill="#e8c36a"/><path d="M-78-4C-74-108 74-108 78-4Z" fill="#f2d285"/><path d="M-78-28Q0-12 78-28L78-4Q0 14-78-4Z" fill="#e2485b"/>',
+        kabuto:
+          '<path d="M-105 0L0-130L105 0Z" fill="#e8ecf0" stroke="#7a8794" stroke-width="6"/><path d="M-60-58L-112-130L-24-102ZM60-58L112-130L24-102Z" fill="#ffd54f"/><rect x="-105" y="-22" width="210" height="30" fill="#3d6fb6"/>'
+      };
+      var svg = '',
+        hat = HATS[sn[3]];
+      // 3体の頭の位置 [x, y, 幅, 傾き, 左右反転]（画像を 724×1568 とした座標）
+      if (hat)
+        [
+          [350, 580, 225, 6, 1],
+          [244, 754, 128, -14, -1],
+          [494, 816, 192, 9, 1]
+        ].forEach(function (p) {
+          svg += '<g transform="translate(' + p[0] + ' ' + p[1] + ') rotate(' + p[3] + ') scale(' + (p[4] * p[2]) / 200 + ' ' + p[2] / 200 + ')">' + hat + '</g>';
+        });
+      if (sn[0] === 'newyear')
+        svg += '<text x="362" y="158" text-anchor="middle" font-size="92" font-weight="900" fill="#fff" stroke="#c62828" stroke-width="18" paint-order="stroke">謹賀新年</text>';
+      if (sn[4] === 'fireworks')
+        [[130, 130, '#ffd54f', 0], [560, 100, '#ff7aa8', 0.5], [350, 190, '#7fd4ff', 0.9]].forEach(function (f) {
+          svg += '<circle class="fw" style="animation-delay:-' + f[3] + 's" cx="' + f[0] + '" cy="' + f[1] + '" r="70" fill="none" stroke="' + f[2] + '" stroke-width="30" stroke-dasharray="7 29.7"/>';
+        });
+      e.insertAdjacentHTML('beforeend', '<svg class="sea" viewBox="0 0 724 1568" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + svg + '</svg>');
+      if (sn[4] !== 'fireworks') {
+        var snow = sn[4] === 'snow',
+          pt = '';
+        for (var i = 0; i < (snow ? 60 : 24); i++) {
+          var size = snow ? 4 + Math.random() * 9 : 16 + Math.random() * 16,
+            dur = 3 + Math.random() * 4;
+          pt +=
+            '<span class="pt" style="left:' + Math.random() * 100 + '%;animation-duration:' + dur + 's;animation-delay:-' + Math.random() * dur + 's;--dx:' + (Math.random() * 80 - 40) + 'px;--r:' + (snow ? 0 : Math.random() * 360) + 'deg;' +
+            (snow ? 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:#fff;opacity:.9' : 'font-size:' + size + 'px') +
+            '">' + (snow ? '' : sn[4]) + '</span>';
+        }
+        e.insertAdjacentHTML('beforeend', '<div class="sea" aria-hidden="true">' + pt + '</div>');
+      }
     }
   } catch (x) {}
   var done = false;
